@@ -173,10 +173,26 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .toast.show { transform: translate(-50%, 0); }
 .toast.success { background: #0f7b55; } .toast.error { background: #c41820; } .toast.info { background: var(--primary); }
 
-/* ── Вход и публични страници ── */
+/* ── Вход ── */
+.login-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; background: rgba(13,31,82,.92); }
+.login-overlay[hidden] { display: none; }
+.login-box { background: #fff; width: 480px; max-width: 100%; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,51,.4); margin: auto; }
+.login-header { padding: 26px 24px 24px; text-align: center; background: linear-gradient(135deg, #0d1f52 0%, #1a3a8f 50%, #2955c7 100%); }
+.login-header .logo-wrap { background: #fff; border-radius: 10px; padding: 8px 12px; display: inline-block; margin-bottom: 14px; }
+.login-header .logo-wrap img { height: 34px; display: block; }
+.login-header h2 { color: #fff; font-size: 17px; font-weight: 700; letter-spacing: .5px; }
+.login-header p { color: rgba(255,255,255,.7); font-size: 11px; margin-top: 6px; letter-spacing: 2.5px; text-transform: uppercase; }
+.login-body { padding: 30px 28px 24px; }
+.login-label { font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 1px; text-align: center; font-size: 13px; }
+.ms-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 20px; padding: 12px 20px; background: #fff; border: 1px solid #dbe6f7; border-radius: 10px; font-weight: 600; font-size: 15.5px; color: #334155; transition: background .12s, border-color .12s; }
+.ms-btn:hover { background: #f8fafc; border-color: var(--primary); }
+.login-hint { margin-top: 14px; font-size: 11px; color: #64748b; text-align: center; }
+.login-foot { margin-top: 12px; font-size: 13px; color: #475569; text-align: center; }
+
+/* ── Публични страници ── */
 .center-page { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 28px 14px; }
 .pcard { background: #fff; border-radius: 18px; width: 100%; max-width: 480px; box-shadow: 0 14px 40px rgba(19,41,107,.12); overflow: hidden; border: 1px solid var(--border); }
-.pcard-head { background: var(--navy); color: #fff; padding: 18px 20px; text-align: center; }
+.pcard-head { background: linear-gradient(135deg, #0d1f52 0%, #1a3a8f 50%, #2955c7 100%); color: #fff; padding: 18px 20px; text-align: center; }
 .pcard-head .logo-wrap { background: #fff; border-radius: 10px; padding: 8px 12px; display: inline-block; margin-bottom: 10px; }
 .pcard-head .logo-wrap img { height: 34px; display: block; }
 .pcard-head h2 { font-size: 16px; letter-spacing: .3px; }
@@ -215,24 +231,26 @@ table.tbl { width: 100%; border-collapse: collapse; }
 <body>
 
 <!-- ═════════ ВХОД ═════════ -->
-<div id="view-login" class="center-page" hidden>
-  <div class="pcard">
-    <div class="pcard-head">
+<div id="view-login" class="login-overlay" hidden>
+  <div class="login-box">
+    <div class="login-header">
       <div class="logo-wrap"><img src="logo.png" alt="Райкомерс Конструкшън"></div>
       <h2>ПРИЕМНО-ПРЕДАВАНЕ НА МАШИНИ</h2>
       <p>Инфраструктурно строителство</p>
     </div>
-    <div class="pcard-body">
-      <div id="login-msg" class="info-box" hidden></div>
-      <button class="btn primary block" id="btn-login" onclick="login()">
-        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>
-        Вход с Microsoft
+    <div class="login-body">
+      <div class="login-label">Влезте с вашия фирмен акаунт</div>
+      <button class="ms-btn" id="btn-login" onclick="login()">
+        <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+        Вход с Microsoft акаунт
       </button>
-      <div class="note">За складови служители, отговорни служители и ръководители.<br>Работниците отварят своите машини от личния линк (QR кода).</div>
-      <div id="my-machines" hidden>
+      <div id="login-msg" class="info-box warn" style="margin-top:14px" hidden></div>
+      <div class="login-hint">Достъпът изисква акаунт в Raicommerce</div>
+      <div id="my-machines" style="margin-top:18px" hidden>
         <div class="sec-title">Моите машини на това устройство</div>
         <div class="my-list" id="my-list"></div>
       </div>
+      <div class="login-foot">Разработено с AI</div>
     </div>
   </div>
 </div>
