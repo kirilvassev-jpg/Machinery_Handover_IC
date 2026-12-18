@@ -12,7 +12,7 @@
 | Сървър | Supabase Edge Function `ic-proxy` (`supabase/functions/ic-proxy`) |
 | База | Supabase, таблици `ic_*` (`supabase/migrations`) — достъп само през `ic-proxy` |
 | Вход | Microsoft (Entra ID), роли в `ic_users`: admin / operator / viewer |
-| Имейли | Power Automate поток, адресът му е в тайната `FLOW_IC_EMAIL_URL` |
+| Имейли | Няма. Прехвърлянията се виждат в справката и в историята на машината |
 
 ## Роли
 
@@ -22,10 +22,3 @@
 | Оператор | зачисляване, отчисляване, наем, прехвърляне, добавяне на служители |
 | Преглед | само четене |
 | Работник (без вход) | личен линк `?k=…`: потвърждава получаване и прехвърля машината на колега чрез QR (`?t=…`) |
-
-## Тайни в Supabase (Edge Functions → Secrets)
-
-- `FLOW_IC_EMAIL_URL`: HTTP адресът на потока „Изпрати имейл“
-- `FLOW_SECRET`: вече съществува; потокът проверява, че `secret` съвпада
-
-Потокът получава JSON: `{ "secret": "...", "to": "...", "subject": "...", "html": "..." }`.

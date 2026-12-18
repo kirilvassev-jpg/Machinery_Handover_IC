@@ -8,17 +8,13 @@
 //  B) Действия с Microsoft вход — роли от ic_users: admin / operator / viewer.
 //
 // Тайни (Supabase → Edge Functions → Secrets):
-//   FLOW_IC_EMAIL_URL  — Power Automate поток „Изпрати имейл“ (HTTP trigger)
-//   FLOW_SECRET        — споделен таен ключ, проверява се в потока
 //   IC_ALLOWED_ORIGIN  — по желание (по подразбиране https://kirilvassev-jpg.github.io)
-//   IC_APP_URL         — по желание (адрес на приложението за линковете в имейлите)
 // ═══════════════════════════════════════════════════════════════════
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const ORIGIN       = Deno.env.get("IC_ALLOWED_ORIGIN") ?? "https://kirilvassev-jpg.github.io";
-const APP_URL      = Deno.env.get("IC_APP_URL") ?? "https://kirilvassev-jpg.github.io/Machinery_Handover_IC/";
 const EMAIL_DOMAINS = (Deno.env.get("ALLOWED_EMAIL_DOMAINS") ?? "raicommerce.bg")
   .split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
 const ALLOWED_TENANTS = (Deno.env.get("ALLOWED_TENANT_IDS") ?? "0b822811-c53c-4f5e-9444-350c2fb3f935")
@@ -52,8 +48,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v: unknown, max = 300) => String(v ?? "").trim().slice(0, max);
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Sofia" }); // YYYY-MM-DD
-const fmtDate = (d: string | null) => d ? d.split("-").reverse().join(".") : "";
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 // Грешки от PL/pgSQL функциите идват като текст на български — подаваме ги на потребителя
 function dbMsg(e: any, fallback: string): string {
@@ -96,40 +90,6 @@ async function verifyMicrosoftUser(h: string | null): Promise<string | null> {
   }
 }
 
-// ───────── Имейл през Power Automate (грешка тук не спира операцията) ─────────
-async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
-  const url = Deno.env.get("FLOW_IC_EMAIL_URL");
-  if (!url || !to) { console.warn("[ic] имейл пропуснат (няма FLOW_IC_EMAIL_URL или получател)"); return false; }
-  try {
-    const r = await fetch(url, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ secret: Deno.env.get("FLOW_SECRET") ?? "", to, subject, html }),
-    });
-    console.log(`[ic] имейл → ${to}: ${r.status}`);
-    return r.ok;
-  } catch (e) {
-    console.error("[ic] имейл грешка:", e);
-    return false;
-  }
-}
-
-function transferEmailHtml(p: { kod: string; ime: string; from: string; to: string; date: string; location: string; condition: string; note?: string | null; how: string }) {
-  const row = (k: string, v: string) =>
-    `<tr><td style="padding:6px 12px;color:#5b6678;border-bottom:1px solid #dde3ea">${k}</td><td style="padding:6px 12px;font-weight:600;border-bottom:1px solid #dde3ea">${esc(v)}</td></tr>`;
-  return `<div style="font-family:'IBM Plex Sans',Segoe UI,Arial,sans-serif;color:#18202e;max-width:560px">
-  <div style="background:#13296b;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0">
-    <div style="font-size:16px;font-weight:700">Прехвърляне на машина</div>
-    <div style="font-size:12px;opacity:.8">Инфраструктурно строителство · Райкомерс Конструкшън</div>
-  </div>
-  <table style="border-collapse:collapse;width:100%;border:1px solid #dde3ea;border-top:none">
-    ${row("Машина", `${p.kod} – ${p.ime}`)}${row("Предал", p.from)}${row("Приел", p.to)}
-    ${row("Дата", fmtDate(p.date))}${row("Местонахождение", p.location || "—")}${row("Състояние", p.condition)}
-    ${p.note ? row("Забележка", p.note) : ""}${row("Начин", p.how)}
-  </table>
-  <p style="font-size:13px;color:#5b6678">Машината беше зачислена от вас, затова получавате това уведомление.
-  <a href="${APP_URL}" style="color:#1a3a8f">Отвори приложението</a></p></div>`;
-}
-
 // ───────── Изглед на зачисляване за публичните страници (без вътрешни полета) ─────────
 async function assignmentByToken(token: string) {
   if (!UUID_RE.test(token)) return null;
@@ -148,20 +108,6 @@ function publicView(a: any) {
     open: !a.end_date, end_date: a.end_date, end_reason: a.end_reason,
     can_transfer: !a.end_date && a.type === "own" && a.confirmed,
   };
-}
-
-async function notifyTransfer(fromAssignmentId: string, newAssignmentId: string, how: string, skipEmail?: string) {
-  const { data: rows } = await db.from("ic_assignments")
-    .select("id, machine_kod, start_date, location, condition_start, note_start, operator_email, employee_id, ic_machines(ime), ic_employees(name)")
-    .in("id", [fromAssignmentId, newAssignmentId]);
-  const from = (rows ?? []).find((r: any) => r.id === fromAssignmentId) as any;
-  const to   = (rows ?? []).find((r: any) => r.id === newAssignmentId) as any;
-  if (!from || !to) return;
-  if (skipEmail && to.operator_email === skipEmail) return; // операторът сам е направил прехвърлянето
-  await sendEmail(to.operator_email, `Прехвърляне: ${to.machine_kod} – ${to.ic_machines?.ime ?? ""}`, transferEmailHtml({
-    kod: to.machine_kod, ime: to.ic_machines?.ime ?? "", from: from.ic_employees?.name ?? "", to: to.ic_employees?.name ?? "",
-    date: to.start_date, location: to.location, condition: to.condition_start, note: to.note_start, how,
-  }));
 }
 
 // Намира или създава служител (добавяне „на място“ от оператора)
@@ -291,7 +237,6 @@ Deno.serve(async (req: Request) => {
       if (error) return fail(dbMsg(error, "Грешка при приемане"));
       const r = res as any;
       console.log(`[ic] прехвърляне прието: ${tt.ic_assignments?.machine_kod}`);
-      await notifyTransfer(tt.assignment_id, r.assignment_id, "Между работници (QR)");
       return json({ ok: true, token: r.token });
     }
 
@@ -410,7 +355,6 @@ Deno.serve(async (req: Request) => {
       });
       if (error) return fail(dbMsg(error, "Грешка при прехвърляне"));
       await db.from("ic_transfers").update({ status: "cancelled" }).eq("assignment_id", id).eq("status", "pending");
-      await notifyTransfer(id, newId as string, `От оператор (${myName})`, email);
       const { data: n } = await db.from("ic_assignments").select("token").eq("id", newId).single();
       return json({ ok: true, id: newId, token: (n as any).token });
     }
