@@ -224,6 +224,8 @@ table.tbl { width: 100%; border-collapse: collapse; }
   .grid2, .opt-cards { grid-template-columns: 1fr; }
   .overlay { padding: 0; } .modal { border-radius: 0; min-height: 100vh; }
   .toolbar select { flex: 1; min-width: 140px; }
+  /* iPhone увеличава страницата при поле под 16px — затова на телефон полетата са 16px */
+  input, select, textarea, .search input, .fld input, .fld select, .fld textarea, .copy-row input, .toolbar select { font-size: 16px; }
 }
 @media print { body * { visibility: hidden; } }
 </style>
