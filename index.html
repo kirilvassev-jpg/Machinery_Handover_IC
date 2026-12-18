@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Приемно-предаване на машини | Инфраструктурно строителство</title>
+<meta name="theme-color" content="#13296b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #13296b; --primary: #1a3a8f; --primary-dark: #13296b; --primary-light: #2955c7;
+  --red: #e41e2b; --green: #0f8a5f; --amber: #f2a900; --purple: #6d34d6; --blue: #2f6fe0;
+  --bg: #eef1f5; --card: #fff; --text: #18202e; --muted: #5b6678; --border: #dde3ea;
+  --radius: 12px; --font: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { font-family: var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; font-size: 14px; line-height: 1.45; min-height: 100vh; }
+input, select, textarea, button { font-family: inherit; font-size: 14px; color: inherit; }
+button { cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid rgba(47,111,224,.45); outline-offset: 2px; }
+svg.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; vertical-align: -3px; }
+svg.ico.sm { width: 14px; height: 14px; vertical-align: -2px; }
+svg.ico.lg { width: 22px; height: 22px; }
+
+/* ── Хедър ── */
+.app-bar { position: sticky; top: 0; z-index: 100; min-height: 60px; background: var(--navy); color: #fff; display: flex; align-items: center; gap: 12px; padding: 8px 16px; box-shadow: 0 2px 10px rgba(19,41,107,.25); }
+.brand { background: #fff; border-radius: 8px; padding: 5px 8px; display: flex; align-items: center; flex-shrink: 0; }
+.brand img { height: 28px; width: auto; display: block; }
+.app-bar .title { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .2px; }
+.app-bar .title small { display: block; font-size: 11.5px; font-weight: 500; opacity: .75; letter-spacing: 0; }
+.bar-actions { display: flex; align-items: center; gap: 6px; }
+.bar-btn { height: 38px; padding: 0 12px; border-radius: 10px; border: none; background: rgba(255,255,255,.1); color: #fff; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bar-btn:hover { background: rgba(255,255,255,.2); }
+.bar-btn.primary { background: var(--red); }
+.bar-btn.primary:hover { background: #c41820; }
+.who { font-size: 12px; font-weight: 500; background: rgba(255,255,255,.12); padding: 6px 10px; border-radius: 20px; display: flex; align-items: center; gap: 6px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.role-tag { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; background: rgba(255,255,255,.18); border-radius: 6px; padding: 1px 6px; }
+.icon-btn { width: 38px; height: 38px; border-radius: 10px; border: none; background: transparent; color: #cdd6ee; display: grid; place-items: center; position: relative; }
+.icon-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+.badge-dot { position: absolute; top: 3px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--amber); color: #3b2a00; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.dropdown { position: relative; }
+.menu { position: absolute; right: 0; top: 44px; background: #fff; color: var(--text); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.18); border: 1px solid var(--border); min-width: 230px; padding: 6px; display: none; z-index: 200; }
+.menu.open { display: block; }
+.menu button { width: 100%; text-align: left; background: none; border: none; padding: 10px 12px; border-radius: 8px; display: flex; gap: 10px; align-items: center; font-weight: 500; }
+.menu button:hover { background: var(--bg); }
+.menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+
+/* ── Основно ── */
+.main { max-width: 1400px; margin: 0 auto; padding: 18px 16px 90px; }
+.cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; gap: 12px; align-items: center; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.kpi:hover { border-color: #b9c4d3; box-shadow: 0 2px 8px rgba(19,41,107,.06); }
+.kpi.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(26,58,143,.15); }
+.kpi .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
+.kpi .lbl { font-size: 12px; color: var(--muted); font-weight: 500; }
+.kpi .val { font-size: 24px; font-weight: 700; line-height: 1.1; }
+.ic-navy { background: #e6ebf7; color: var(--primary); } .ic-green { background: #dcf3e9; color: #0b6b4a; }
+.ic-blue { background: #e3ecfd; color: #1c4fb8; } .ic-purple { background: #efe9fd; color: #5323b0; } .ic-amber { background: #fff3cc; color: #6f4c00; }
+
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.search { flex: 1; min-width: 220px; position: relative; }
+.search input { width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px 0 38px; background: #fff; }
+.search svg { position: absolute; left: 12px; top: 12px; color: var(--muted); }
+.toolbar select { height: 42px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; background: #fff; min-width: 180px; }
+.seg { display: inline-flex; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: none; background: none; padding: 7px 12px; border-radius: 8px; font-weight: 600; color: var(--muted); }
+.seg button.active { background: var(--primary); color: #fff; }
+
+.panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.panel-head h3 { font-size: 15px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.tbl-wrap { overflow-x: auto; }
+table.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 600; padding: 10px 12px; background: #f7f9fb; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid #edf1f5; vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl tbody tr:hover { background: #f8fafc; }
+.tbl .kod { font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl .right { text-align: right; white-space: nowrap; }
+.row-btn { border: 1px solid var(--border); background: #fff; border-radius: 8px; height: 32px; padding: 0 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.row-btn:hover { border-color: var(--primary); color: var(--primary); }
+.row-btn.go { background: var(--primary); color: #fff; border-color: var(--primary); }
+.row-btn.go:hover { background: var(--primary-light); color: #fff; }
+
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px 3px 7px; border-radius: 8px; white-space: nowrap; }
+.chip svg.ico { width: 13px; height: 13px; stroke-width: 2.5; }
+.ch-free { background: #dcf3e9; color: #0b6b4a; } .ch-own { background: #e3ecfd; color: #1c4fb8; }
+.ch-rent { background: #efe9fd; color: #5323b0; } .ch-wait { background: #fff3cc; color: #6f4c00; }
+.ch-ok { background: #dcf3e9; color: #0b6b4a; } .ch-off { background: #eceff3; color: #5b6678; } .ch-red { background: #fde8ea; color: #a8121c; }
+
+.empty, .loading { padding: 40px 16px; text-align: center; color: var(--muted); }
+.spinner { width: 22px; height: 22px; border: 3px solid #d6deea; border-top-color: var(--primary); border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; vertical-align: middle; margin-right: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Мобилни карти вместо таблица */
+.mcards { display: none; }
+.mcard { padding: 12px 14px; border-bottom: 1px solid #edf1f5; display: grid; gap: 6px; }
+.mcard:last-child { border-bottom: none; }
+.mcard .top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.mcard .name { font-weight: 600; }
+.mcard .meta { font-size: 12.5px; color: var(--muted); }
+.mcard .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+
+.fab { display: none; position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 90; height: 52px; padding: 0 20px; border-radius: 26px; border: none; background: var(--red); color: #fff; font-weight: 700; box-shadow: 0 8px 22px rgba(228,30,43,.35); align-items: center; gap: 8px; }
+.foot { text-align: center; color: #9aa4b2; font-size: 11.5px; margin-top: 18px; }
+
+/* ── Модални прозорци ── */
+.overlay { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 1000; display: none; align-items: flex-start; justify-content: center; padding: 24px 12px; overflow-y: auto; }
+.overlay.open { display: flex; }
+.modal { background: #fff; border-radius: 16px; width: 100%; max-width: 640px; box-shadow: 0 24px 60px rgba(0,0,0,.25); overflow: hidden; margin: auto 0; }
+.modal.wide { max-width: 960px; }
+.modal-head { background: var(--navy); color: #fff; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.modal-head h3 { font-size: 16px; display: flex; gap: 8px; align-items: center; }
+.modal-x { background: rgba(255,255,255,.12); border: none; color: #fff; width: 34px; height: 34px; border-radius: 9px; font-size: 20px; line-height: 1; }
+.modal-body { padding: 18px; }
+.modal-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; background: #fafbfc; }
+.sec { margin-bottom: 16px; }
+.sec-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--primary); margin-bottom: 8px; display: flex; gap: 6px; align-items: center; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.full { grid-column: 1 / -1; }
+.fld label { display: block; font-size: 12.5px; font-weight: 600; color: #3a4556; margin-bottom: 5px; }
+.fld input, .fld select, .fld textarea { width: 100%; border: 1px solid #cfd7e2; border-radius: 9px; padding: 0 11px; height: 42px; background: #fff; }
+.fld textarea { height: auto; padding: 10px 11px; resize: vertical; }
+.fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--primary-light); outline: none; box-shadow: 0 0 0 3px rgba(41,85,199,.15); }
+.fld input[readonly] { background: #f3f5f8; color: var(--muted); }
+.req { color: var(--red); }
+.hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.opt-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt { border: 2px solid var(--border); border-radius: 12px; padding: 12px; cursor: pointer; background: #fff; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.opt b { font-size: 14px; }
+.opt span { font-size: 12.5px; color: var(--muted); }
+.opt.active { border-color: var(--primary); background: #f2f5fc; }
+.opt:disabled { opacity: .45; cursor: not-allowed; }
+.info-box { background: #f2f5fc; border: 1px solid #d5def3; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.info-box.warn { background: #fff8e1; border-color: #f2dc9b; }
+.info-box.ok { background: #e9f7f1; border-color: #bfe6d3; }
+.sum-line { display: flex; justify-content: space-between; font-weight: 600; }
+.btn { height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--border); background: #fff; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; justify-content: center; }
+.btn:hover { border-color: #b9c4d3; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-light); }
+.btn.red { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.green { background: var(--green); border-color: var(--green); color: #fff; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn.block { width: 100%; height: 52px; font-size: 16px; }
+.link-btn { background: none; border: none; color: var(--primary); font-weight: 600; padding: 0; }
+.mini-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mini-tbl th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.mini-tbl td { padding: 7px 8px; border-bottom: 1px solid #edf1f5; vertical-align: top; }
+.qr-box { display: grid; place-items: center; padding: 12px; }
+.qr-box svg, .qr-box img { width: 240px; height: 240px; }
+.copy-row { display: flex; gap: 8px; }
+.copy-row input { flex: 1; height: 40px; border: 1px solid var(--border); border-radius: 9px; padding: 0 10px; font-size: 12px; background: #f7f9fb; color: var(--muted); }
+.tl { border-left: 3px solid var(--border); padding-left: 14px; display: grid; gap: 12px; }
+.tl-item { position: relative; }
+.tl-item::before { content: ''; position: absolute; left: -21px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--primary); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); }
+.tl-item.rent::before { background: var(--purple); }
+.tl-item .h { font-weight: 600; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tl-item .d { font-size: 12.5px; color: var(--muted); }
+
+/* ── Известия ── */
+.toast { position: fixed; left: 50%; top: 14px; z-index: 5000; transform: translate(-50%, -160%); transition: transform .28s ease; width: min(560px, 92vw); padding: 13px 16px; border-radius: 12px; color: #fff; font-size: 14.5px; font-weight: 600; display: flex; gap: 10px; align-items: flex-start; box-shadow: 0 12px 30px rgba(0,0,0,.22); }
+.toast.show { transform: translate(-50%, 0); }
+.toast.success { background: #0f7b55; } .toast.error { background: #c41820; } .toast.info { background: var(--primary); }
+
+/* ── Вход и публични страници ── */
+.center-page { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 28px 14px; }
+.pcard { background: #fff; border-radius: 18px; width: 100%; max-width: 480px; box-shadow: 0 14px 40px rgba(19,41,107,.12); overflow: hidden; border: 1px solid var(--border); }
+.pcard-head { background: var(--navy); color: #fff; padding: 18px 20px; text-align: center; }
+.pcard-head .logo-wrap { background: #fff; border-radius: 10px; padding: 8px 12px; display: inline-block; margin-bottom: 10px; }
+.pcard-head .logo-wrap img { height: 34px; display: block; }
+.pcard-head h2 { font-size: 16px; letter-spacing: .3px; }
+.pcard-head p { font-size: 12px; opacity: .75; margin-top: 2px; }
+.pcard-body { padding: 20px; display: grid; gap: 14px; }
+.mach { border-left: 4px solid var(--primary); background: #f2f5fc; border-radius: 10px; padding: 12px 14px; }
+.mach h3 { font-size: 16px; margin-bottom: 6px; color: var(--navy); }
+.kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 3px 0; }
+.kv span { color: var(--muted); }
+.kv b { text-align: right; font-weight: 600; }
+.big-ok { text-align: center; padding: 18px; background: #e9f7f1; border-radius: 12px; color: #0b6b4a; }
+.big-ok .t { font-size: 17px; font-weight: 700; margin: 6px 0 2px; }
+.note { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+.my-list { display: grid; gap: 8px; }
+.my-list a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; }
+.my-list a:hover { border-color: var(--primary); }
+
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 760px) {
+  .app-bar { padding: 8px 10px; gap: 8px; }
+  .brand img { height: 22px; }
+  .app-bar .title { font-size: 14px; }
+  .bar-btn .txt, .who .nm { display: none; }
+  #btn-new { display: none; }
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kpi { padding: 10px 12px; } .kpi .ic { width: 34px; height: 34px; } .kpi .val { font-size: 20px; }
+  .tbl-wrap { display: none; } .mcards { display: block; }
+  .fab.can { display: inline-flex; }
+  .grid2, .opt-cards { grid-template-columns: 1fr; }
+  .overlay { padding: 0; } .modal { border-radius: 0; min-height: 100vh; }
+  .toolbar select { flex: 1; min-width: 140px; }
+}
+@media print { body * { visibility: hidden; } }
+</style>
+</head>
+<body>
+
+<!-- ═════════ ВХОД ═════════ -->
+<div id="view-login" class="center-page" hidden>
+  <div class="pcard">
+    <div class="pcard-head">
+      <div class="logo-wrap"><img src="logo.png" alt="Райкомерс Конструкшън"></div>
+      <h2>ПРИЕМНО-ПРЕДАВАНЕ НА МАШИНИ</h2>
+      <p>Инфраструктурно строителство</p>
+    </div>
+    <div class="pcard-body">
+      <div id="login-msg" class="info-box" hidden></div>
+      <button class="btn primary block" id="btn-login" onclick="login()">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>
+        Вход с Microsoft
+      </button>
+      <div class="note">За складови служители, отговорни служители и ръководители.<br>Работниците отварят своите машини от личния линк (QR кода).</div>
+      <div id="my-machines" hidden>
+        <div class="sec-title">Моите машини на това устройство</div>
+        <div class="my-list" id="my-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════ ПУБЛИЧНА СТРАНИЦА (работник) ═════════ -->
+<div id="view-public" class="center-page" hidden>
+  <div class="pcard">
+    <div class="pcard-head">
+      <div class="logo-wrap"><img src="logo.png" alt="Райкомерс Конструкшън"></div>
+      <h2 id="pub-title">МОЯТА МАШИНА</h2>
+      <p>Инфраструктурно строителство</p>
+    </div>
+    <div class="pcard-body" id="pub-body"><div class="loading"><span class="spinner"></span>Зареждане…</div></div>
+  </div>
+</div>
+
+<!-- ═════════ ПРИЛОЖЕНИЕ ═════════ -->
+<div id="view-app" hidden>
+  <header class="app-bar">
+    <div class="brand"><img src="logo.png" alt="Райкомерс Конструкшън"></div>
+    <div class="title">Приемно-предаване на машини<small>Инфраструктурно строителство</small></div>
+    <div class="bar-actions">
+      <button class="icon-btn op-only" id="btn-bell" title="Непотвърдени зачисления" onclick="setStatus('wait')">
+        <svg class="ico lg" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span class="badge-dot" id="bell-count" hidden>0</span>
+      </button>
+      <button class="bar-btn primary op-only" id="btn-new" onclick="openAssign()">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="txt">Зачисляване</span>
+      </button>
+      <button class="bar-btn" onclick="openReport()" title="Справка">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="txt">Справка</span>
+      </button>
+      <div class="dropdown admin-only">
+        <button class="bar-btn" onclick="toggleMenu(event)" title="Администрация">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="txt">Админ</span>
+        </button>
+        <div class="menu" id="admin-menu">
+          <button onclick="openImport()"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>Импорт на машини</button>
+          <button onclick="openCatalog()"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Каталог и цени</button>
+          <hr>
+          <button onclick="openEmployees()"><svg class="ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Служители</button>
+          <button onclick="openClients()"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>Клиенти (наематели)</button>
+          <button onclick="openUsers()"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Потребители и роли</button>
+        </div>
+      </div>
+      <div class="who" title=""><svg class="ico sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="nm" id="who-name"></span><span class="role-tag" id="who-role"></span></div>
+      <button class="icon-btn" onclick="logout()" title="Изход"><svg class="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="cards">
+      <div class="kpi" data-st="" onclick="setStatus('')"><div class="ic ic-navy"><svg class="ico lg" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></div><div><div class="lbl">Общо машини</div><div class="val num" id="k-total">—</div></div></div>
+      <div class="kpi" data-st="free" onclick="setStatus('free')"><div class="ic ic-green"><svg class="ico lg" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div><div><div class="lbl">Свободни</div><div class="val num" id="k-free">—</div></div></div>
+      <div class="kpi" data-st="own" onclick="setStatus('own')"><div class="ic ic-blue"><svg class="ico lg" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><div><div class="lbl">Собствено ползване</div><div class="val num" id="k-own">—</div></div></div>
+      <div class="kpi" data-st="rent" onclick="setStatus('rent')"><div class="ic ic-purple"><svg class="ico lg" viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><div><div class="lbl">Под наем</div><div class="val num" id="k-rent">—</div></div></div>
+      <div class="kpi" data-st="wait" onclick="setStatus('wait')"><div class="ic ic-amber"><svg class="ico lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div><div class="lbl">Непотвърдени</div><div class="val num" id="k-wait">—</div></div></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="search" id="q" placeholder="Търсене по код, наименование, служител, наемател, обект…" oninput="renderTable()">
+      </div>
+      <select id="f-cat" onchange="renderTable()"><option value="">Всички категории</option></select>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Списък на механизацията</h3>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span class="muted small num" id="t-count"></span>
+          <button class="row-btn" onclick="exportTable()"><svg class="ico sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Excel</button>
+        </div>
+      </div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr>
+        <th>Код</th><th>Наименование</th><th>Категория</th><th>Статус</th><th>При кого</th><th>Местонахождение</th><th>От дата</th><th>Потвърдено</th><th class="right">Действия</th>
+      </tr></thead><tbody id="tbody"><tr><td colspan="9"><div class="loading"><span class="spinner"></span>Зареждане…</div></td></tr></tbody></table></div>
+      <div class="mcards" id="mcards"></div>
+    </div>
+    <div class="foot">Райкомерс Конструкшън · Инфраструктурно строителство · Разработено с AI</div>
+  </main>
+  <button class="fab op-only" id="fab" onclick="openAssign()"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Зачисляване</button>
+</div>
+
+<!-- ═════════ МОДАЛЕН ПРОЗОРЕЦ (общ) ═════════ -->
+<div class="overlay" id="ov" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="mdl">
+    <div class="modal-head"><h3 id="mdl-title"></h3><button class="modal-x" onclick="closeModal()" aria-label="Затвори">×</button></div>
+    <div class="modal-body" id="mdl-body"></div>
+    <div class="modal-foot" id="mdl-foot"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="qrcode.js"></script>
+<script src="msal-browser.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+<script src="app.js"></script>
+</body>
+</html>
