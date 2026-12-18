@@ -440,7 +440,7 @@ function renderTable() {
 
 function statusChip(a) {
   if (!a) return `<span class="chip ch-free">${ICO.ok}Свободна</span>`;
-  if (a.type === 'rent') return `<span class="chip ch-rent">${ICO.euro}Наем · ${a.price_variant === 'op' ? 'с оп.' : 'без оп.'}</span>`;
+  if (a.type === 'rent') return `<span class="chip ch-rent">${ICO.euro}Отдадена · ${a.price_variant === 'op' ? 'с оператор' : 'без оператор'}</span>`;
   return `<span class="chip ch-own">${ICO.user}Собствено</span>`;
 }
 function confChip(a) {
@@ -784,12 +784,12 @@ function openReport() {
   const last = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7), 0)).toISOString().slice(0, 10);
   const renters = [...D.internalRenters, ...D.clients.map((c) => c.firma)].sort(cmpBg);
   const cats = [...new Set(D.machines.map((m) => m.kat).filter(Boolean))].sort(cmpBg);
-  openModal(`<svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg> Справка за ползване и наем`, `
+  openModal(`<svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg> Справка за ползване и отдаване под наем`, `
     <div class="grid2" style="grid-template-columns:repeat(4,1fr)">
       <div class="fld"><label>Месец</label><input type="month" id="r-month" value="${now.slice(0, 7)}" onchange="setReportMonth()"></div>
       <div class="fld"><label>От</label><input type="date" id="r-from" value="${first}" onchange="runReport()"></div>
       <div class="fld"><label>До</label><input type="date" id="r-to" value="${last}" onchange="runReport()"></div>
-      <div class="fld"><label>Вид</label><select id="r-type" onchange="runReport()"><option value="rent">Наем</option><option value="own">Собствено ползване</option><option value="">Всички</option></select></div>
+      <div class="fld"><label>Вид</label><select id="r-type" onchange="runReport()"><option value="rent">Отдадени под наем</option><option value="own">Собствено ползване</option><option value="">Всички</option></select></div>
       <div class="fld"><label>Наемател</label><select id="r-renter" onchange="runReport()"><option value="">Всички</option>${renters.map((r) => `<option>${esc(r)}</option>`).join('')}</select></div>
       <div class="fld"><label>Категория</label><select id="r-cat" onchange="runReport()"><option value="">Всички</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
       <div class="fld full" style="grid-column:span 2"><label>Машина</label><input id="r-q" placeholder="код или наименование" oninput="runReport()"></div>
@@ -861,7 +861,7 @@ function exportReport() {
     XLSX.utils.book_append_sheet(wb, ws, 'Обобщение');
   }
   const d = rows.map((r) => ({
-    'Код': r.kod, 'Наименование': r.ime, 'Категория': r.kat, 'Вид': r.type === 'rent' ? 'Наем' : 'Собствено',
+    'Код': r.kod, 'Наименование': r.ime, 'Категория': r.kat, 'Вид': r.type === 'rent' ? 'Отдадена под наем' : 'Собствено ползване',
     'При / наемател': r.holder, 'Представител': r.rep, 'Вариант': r.variant, 'Местонахождение': r.location,
     'От': fmtDate(r.from), 'До': fmtDate(r.to) + (r.open ? ' (активно)' : ''), 'Дни': r.days,
     'Цена мсм (€)': r.price ?? '', 'Сума (€)': r.sum ?? '',
@@ -875,7 +875,7 @@ function exportTable() {
   if (!window.XLSX) return toast('Библиотеката за Excel още се зарежда', 'error');
   const rows = visibleMachines().sort((x, y) => cmpBg(x.kat, y.kat) || cmpBg(x.kod, y.kod)).map((m) => {
     const a = OPEN[m.kod];
-    return { 'Код': m.kod, 'Наименование': m.ime, 'Категория': m.kat, 'Статус': !a ? 'Свободна' : a.type === 'rent' ? 'Наем' : 'Собствено ползване',
+    return { 'Код': m.kod, 'Наименование': m.ime, 'Категория': m.kat, 'Статус': !a ? 'Свободна' : a.type === 'rent' ? 'Отдадена под наем' : 'Собствено ползване',
       'При кого': a ? holderOf(a) : '', 'Представител': a?.rep_name || '', 'Местонахождение': a?.location || '', 'От дата': a ? fmtDate(a.start_date) : '',
       'Потвърдено': a ? (a.confirmed ? 'Да' : 'Не') : '', 'Цена с оператор': m.cena_op ?? '', 'Цена без оператор': m.cena_bez ?? '' };
   });
