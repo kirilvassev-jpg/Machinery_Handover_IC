@@ -15,7 +15,7 @@
 :root {
   --navy: #13296b; --primary: #1a3a8f; --primary-dark: #13296b; --primary-light: #2955c7;
   --red: #e41e2b; --green: #0f8a5f; --amber: #f2a900; --purple: #6d34d6; --blue: #2f6fe0;
-  --bg: #eef1f5; --card: #fff; --text: #18202e; --muted: #5b6678; --border: #dde3ea;
+  --bg: #eef1f5; --card: #fff; --text: #0b1220; --muted: #3e4858; --border: #d3dbe5;
   --radius: 12px; --font: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -35,6 +35,7 @@ svg.ico.lg { width: 22px; height: 22px; }
 .brand { background: #fff; border-radius: 8px; padding: 5px 8px; display: flex; align-items: center; flex-shrink: 0; }
 .brand img { height: 28px; width: auto; display: block; }
 .app-bar .title { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .2px; }
+.app-bar .title .t-short { display: none; }
 .app-bar .title small { display: block; font-size: 11.5px; font-weight: 500; opacity: .75; letter-spacing: 0; }
 .bar-actions { display: flex; align-items: center; gap: 6px; }
 .bar-btn { height: 38px; padding: 0 12px; border-radius: 10px; border: none; background: rgba(255,255,255,.1); color: #fff; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -60,7 +61,7 @@ svg.ico.lg { width: 22px; height: 22px; }
 .kpi:hover { border-color: #b9c4d3; box-shadow: 0 2px 8px rgba(19,41,107,.06); }
 .kpi.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(26,58,143,.15); }
 .kpi .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
-.kpi .lbl { font-size: 12px; color: var(--muted); font-weight: 500; }
+.kpi .lbl { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .kpi .val { font-size: 24px; font-weight: 700; line-height: 1.1; }
 .ic-navy { background: #e6ebf7; color: var(--primary); } .ic-green { background: #dcf3e9; color: #0b6b4a; }
 .ic-blue { background: #e3ecfd; color: #1c4fb8; } .ic-purple { background: #efe9fd; color: #5323b0; } .ic-amber { background: #fff3cc; color: #6f4c00; }
@@ -81,8 +82,8 @@ svg.ico.lg { width: 22px; height: 22px; }
 .small { font-size: 12px; }
 .tbl-wrap { overflow-x: auto; }
 table.tbl { width: 100%; border-collapse: collapse; }
-.tbl th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 600; padding: 10px 12px; background: #f7f9fb; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.tbl td { padding: 10px 12px; border-bottom: 1px solid #edf1f5; vertical-align: middle; }
+.tbl th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; color: #2b3443; font-weight: 700; padding: 10px 12px; background: #f7f9fb; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid #e6ebf1; vertical-align: middle; color: var(--text); font-weight: 500; }
 .tbl tr:last-child td { border-bottom: none; }
 .tbl tbody tr:hover { background: #f8fafc; }
 .tbl .kod { font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -102,17 +103,37 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .spinner { width: 22px; height: 22px; border: 3px solid #d6deea; border-top-color: var(--primary); border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; vertical-align: middle; margin-right: 8px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Избор на машина с търсене */
+.pick-list { margin-top: 6px; border: 1px solid #cfd7e2; border-radius: 9px; max-height: 260px; overflow-y: auto; background: #fff; }
+.pick-list button { display: block; width: 100%; text-align: left; border: none; border-bottom: 1px solid #edf1f5; background: #fff; padding: 9px 11px; }
+.pick-list button:hover, .pick-list button:focus { background: #f2f5fc; }
+.pick-list button b { color: var(--primary); }
+.pick-list button span { display: block; font-size: 12px; color: var(--muted); }
+.pick-more { padding: 9px 11px; font-size: 12.5px; color: var(--muted); }
+.pick-sel { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 2px solid var(--primary); background: #f2f5fc; border-radius: 10px; padding: 10px 12px; }
+
+/* Групи по категория */
+.tbl tr.grp td { background: #e9eef7; border-top: 1px solid #cfd8e6; border-bottom: 1px solid #cfd8e6; cursor: pointer; padding: 9px 12px; color: var(--navy); }
+.tbl tr.grp:hover td { background: #dfe6f3; }
+.grp-arrow { display: inline-block; width: 16px; color: var(--primary); }
+.grp-n { display: inline-block; margin-left: 8px; background: var(--navy); color: #fff; font-size: 11.5px; font-weight: 700; border-radius: 10px; padding: 1px 8px; }
+.grp-stats { margin-left: 12px; display: inline-flex; gap: 6px; flex-wrap: wrap; vertical-align: middle; }
+.gs { font-size: 11.5px; font-weight: 600; border-radius: 6px; padding: 1px 7px; }
+.gs.free { background: #dcf3e9; color: #0b6b4a; } .gs.own { background: #e3ecfd; color: #1c4fb8; } .gs.rent { background: #efe9fd; color: #5323b0; }
+.mgrp { padding: 11px 14px; background: #e9eef7; border-bottom: 1px solid #cfd8e6; color: var(--navy); cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mgrp .grp-stats { margin-left: 0; width: 100%; margin-top: 4px; }
+
 /* Мобилни карти вместо таблица */
 .mcards { display: none; }
 .mcard { padding: 12px 14px; border-bottom: 1px solid #edf1f5; display: grid; gap: 6px; }
 .mcard:last-child { border-bottom: none; }
 .mcard .top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
 .mcard .name { font-weight: 600; }
-.mcard .meta { font-size: 12.5px; color: var(--muted); }
+.mcard .meta { font-size: 13px; color: var(--muted); font-weight: 500; }
 .mcard .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 
 .fab { display: none; position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 90; height: 52px; padding: 0 20px; border-radius: 26px; border: none; background: var(--red); color: #fff; font-weight: 700; box-shadow: 0 8px 22px rgba(228,30,43,.35); align-items: center; gap: 8px; }
-.foot { text-align: center; color: #9aa4b2; font-size: 11.5px; margin-top: 18px; }
+.foot { text-align: center; color: #6b7686; font-size: 11.5px; margin-top: 18px; }
 
 /* ── Модални прозорци ── */
 .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 1000; display: none; align-items: flex-start; justify-content: center; padding: 24px 12px; overflow-y: auto; }
@@ -128,7 +149,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .sec-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--primary); margin-bottom: 8px; display: flex; gap: 6px; align-items: center; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .full { grid-column: 1 / -1; }
-.fld label { display: block; font-size: 12.5px; font-weight: 600; color: #3a4556; margin-bottom: 5px; }
+.fld label { display: block; font-size: 12.5px; font-weight: 600; color: #1f2937; margin-bottom: 5px; }
 .fld input, .fld select, .fld textarea { width: 100%; border: 1px solid #cfd7e2; border-radius: 9px; padding: 0 11px; height: 42px; background: #fff; }
 .fld textarea { height: auto; padding: 10px 11px; resize: vertical; }
 .fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--primary-light); outline: none; box-shadow: 0 0 0 3px rgba(41,85,199,.15); }
@@ -155,7 +176,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .btn.block { width: 100%; height: 52px; font-size: 16px; }
 .link-btn { background: none; border: none; color: var(--primary); font-weight: 600; padding: 0; }
 .mini-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-.mini-tbl th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.mini-tbl th { text-align: left; color: #2b3443; font-weight: 700; font-size: 11.5px; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .mini-tbl td { padding: 7px 8px; border-bottom: 1px solid #edf1f5; vertical-align: top; }
 .qr-box { display: grid; place-items: center; padding: 12px; }
 .qr-box svg, .qr-box img { width: 240px; height: 240px; }
@@ -213,8 +234,14 @@ table.tbl { width: 100%; border-collapse: collapse; }
 @media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 760px) {
   .app-bar { padding: 8px 10px; gap: 8px; }
-  .brand img { height: 22px; }
-  .app-bar .title { font-size: 14px; }
+  .brand img { height: 18px; } .brand { padding: 4px 6px; } .bar-actions { gap: 2px; }
+  .app-bar .title { font-size: 15px; }
+  .app-bar .title .t-long, .app-bar .title small { display: none; }
+  .app-bar .title .t-short { display: inline; }
+  .who { display: none; }
+  .app-bar .icon-btn, .app-bar .bar-btn { width: 34px; padding: 0; justify-content: center; background: transparent; }
+  .panel-head { flex-wrap: wrap; }
+  .panel-head h3 { width: 100%; }
   .bar-btn .txt, .who .nm { display: none; }
   #btn-new { display: none; }
   .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -273,7 +300,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 <div id="view-app" hidden>
   <header class="app-bar">
     <div class="brand"><img src="logo.png" alt="Райкомерс Конструкшън"></div>
-    <div class="title">Приемно-предаване на машини<small>Инфраструктурно строителство</small></div>
+    <div class="title"><span class="t-long">Приемно-предаване на машини</span><span class="t-short">Машини ИС</span><small>Инфраструктурно строителство</small></div>
     <div class="bar-actions">
       <button class="icon-btn op-only" id="btn-bell" title="Непотвърдени зачисления" onclick="setStatus('wait')">
         <svg class="ico lg" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -325,12 +352,13 @@ table.tbl { width: 100%; border-collapse: collapse; }
         <h3>Списък на механизацията</h3>
         <div style="display:flex;gap:10px;align-items:center">
           <span class="muted small num" id="t-count"></span>
+          <button class="row-btn" id="btn-grp" onclick="toggleAllGroups()" hidden>Свий всички</button>
           <button class="row-btn" onclick="exportTable()"><svg class="ico sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Excel</button>
         </div>
       </div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr>
-        <th>Код</th><th>Наименование</th><th>Категория</th><th>Статус</th><th>При кого</th><th>Местонахождение</th><th>От дата</th><th>Потвърдено</th><th class="right">Действия</th>
-      </tr></thead><tbody id="tbody"><tr><td colspan="9"><div class="loading"><span class="spinner"></span>Зареждане…</div></td></tr></tbody></table></div>
+        <th>Код</th><th>Наименование</th><th>Статус</th><th>При кого</th><th>Местонахождение</th><th>От дата</th><th>Потвърдено</th><th class="right">Действия</th>
+      </tr></thead><tbody id="tbody"><tr><td colspan="8"><div class="loading"><span class="spinner"></span>Зареждане…</div></td></tr></tbody></table></div>
       <div class="mcards" id="mcards"></div>
     </div>
     <div class="foot">Райкомерс Конструкшън · Инфраструктурно строителство · Разработено с AI</div>

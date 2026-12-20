@@ -7,6 +7,8 @@
 // ───────── Помощни ─────────
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// За текст вътре в JS низ в onclick="…('…')": първо JS escape, после HTML escape
+const jsq = (s) => esc(String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' '));
 const BASE_URL = location.origin + location.pathname;
 const todayISO = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Sofia' });
 const fmtDate = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('.') : '';
@@ -149,7 +151,7 @@ async function showMyMachine(token, flash = '') {
 
   if (!d.confirmed) {
     body.innerHTML = machCard(d, rows) + `
-      <button class="btn green block" id="btn-conf" onclick="confirmMine('${esc(token)}')">${ICO.ok} Потвърждавам получаването</button>
+      <button class="btn green block" id="btn-conf" onclick="confirmMine('${jsq(token)}')">${ICO.ok} Потвърждавам получаването</button>
       <div class="note">С натискането потвърждавате, че сте получили машината в описаното състояние.<br>Датата и часът се записват.</div>`;
     return;
   }
@@ -159,8 +161,8 @@ async function showMyMachine(token, flash = '') {
   if (d.can_transfer) {
     html += r.pending
       ? `<div class="info-box">Има започнато прехвърляне към <b>${esc(r.pending.to_name)}</b>.</div>
-         <button class="btn primary block" onclick="showTransferQR('${esc(token)}','${esc(r.pending.id)}','${esc(r.pending.to_name)}')">${ICO.qr} Покажи QR кода отново</button>`
-      : `<button class="btn primary block" onclick="startWorkerTransfer('${esc(token)}')">${ICO.swap} Прехвърли машината на колега</button>`;
+         <button class="btn primary block" onclick="showTransferQR('${jsq(token)}','${jsq(r.pending.id)}','${jsq(r.pending.to_name)}')">${ICO.qr} Покажи QR кода отново</button>`
+      : `<button class="btn primary block" onclick="startWorkerTransfer('${jsq(token)}')">${ICO.swap} Прехвърли машината на колега</button>`;
   }
   html += `<div class="note">Запазете тази страница (отметка или „Добави към началния екран“).<br>Тя е вашият документ за машината — с нея я предавате на колега.</div>`;
   body.innerHTML = html;
@@ -191,8 +193,8 @@ async function startWorkerTransfer(token) {
     <div class="fld"><label>Състояние при предаване <span class="req">*</span></label>
       <select id="w-cond"><option value="">— Изберете —</option><option>В изправност</option><option>Неизправно (за ремонт)</option></select></div>
     <div class="fld"><label>Забележка</label><textarea id="w-note" rows="2"></textarea></div>
-    <button class="btn primary block" id="w-go" onclick="createWorkerTransfer('${esc(token)}')">${ICO.qr} Генерирай QR код</button>
-    <button class="btn block" onclick="showMyMachine('${esc(token)}')">Отказ</button>`;
+    <button class="btn primary block" id="w-go" onclick="createWorkerTransfer('${jsq(token)}')">${ICO.qr} Генерирай QR код</button>
+    <button class="btn block" onclick="showMyMachine('${jsq(token)}')">Отказ</button>`;
   window._wEmps = emps;
 }
 function filterWorkerList() {
@@ -220,8 +222,8 @@ function showTransferQR(token, id, toName) {
     <div class="qr-box">${qrSvg(url)}</div>
     <div class="info-box" id="w-status">${ICO.wait} Чака сканиране…</div>
     <div class="note">Кодът важи 24 часа. Ако колегата няма телефон с камера, изпратете му линка:</div>
-    <div class="copy-row"><input readonly value="${esc(url)}"><button class="btn" onclick="copyText('${esc(url)}')">${ICO.copy}</button></div>
-    <button class="btn block" onclick="cancelWorkerTransfer('${esc(token)}','${esc(id)}')">Отмени прехвърлянето</button>`;
+    <div class="copy-row"><input readonly value="${esc(url)}"><button class="btn" onclick="copyText('${jsq(url)}')">${ICO.copy}</button></div>
+    <button class="btn block" onclick="cancelWorkerTransfer('${jsq(token)}','${jsq(id)}')">Отмени прехвърлянето</button>`;
   stopPolling();
   pollTimer = setInterval(async () => {
     try {
@@ -257,7 +259,7 @@ async function showAcceptTransfer(id) {
   }
   body.innerHTML = machCard(d, rows) + `
     <div class="info-box">Вие сте <b>${esc(d.to_name)}</b>? С потвърждението поемате отговорност за машината.</div>
-    <button class="btn green block" id="btn-acc" onclick="acceptTransfer('${esc(id)}')">${ICO.ok} Приемам машината</button>`;
+    <button class="btn green block" id="btn-acc" onclick="acceptTransfer('${jsq(id)}')">${ICO.ok} Приемам машината</button>`;
 }
 async function acceptTransfer(id) {
   const b = $('btn-acc'); b.disabled = true; b.innerHTML = '<span class="spinner"></span>Записване…';
@@ -407,35 +409,70 @@ function renderTable() {
 
   if (!D.machines.length) {
     const msg = isAdmin() ? 'Каталогът е празен — заредете машините от Админ → Импорт на машини.' : 'Каталогът е празен.';
-    $('tbody').innerHTML = `<tr><td colspan="9"><div class="empty">${msg}</div></td></tr>`;
+    $('tbody').innerHTML = `<tr><td colspan="8"><div class="empty">${msg}</div></td></tr>`;
     $('mcards').innerHTML = `<div class="empty">${msg}</div>`;
     return;
   }
   if (!rows.length) {
-    $('tbody').innerHTML = '<tr><td colspan="9"><div class="empty">Няма машини по избраните филтри.</div></td></tr>';
+    $('tbody').innerHTML = '<tr><td colspan="8"><div class="empty">Няма машини по избраните филтри.</div></td></tr>';
     $('mcards').innerHTML = '<div class="empty">Няма машини по избраните филтри.</div>';
     return;
   }
-  $('tbody').innerHTML = rows.map((m) => {
+  // Групиране по категория (сгъваеми групи). При търсене всички групи са отворени.
+  const groups = [];
+  for (const m of rows) {
+    const g = groups[groups.length - 1];
+    if (g && g.kat === m.kat) g.items.push(m); else groups.push({ kat: m.kat, items: [m] });
+  }
+  const searching = !!q;
+  const grpHead = (g) => {
+    const open = searching || !COLLAPSED.has(g.kat);
+    const o = g.items.filter((m) => OPEN[m.kod]);
+    const own = o.filter((m) => OPEN[m.kod].type === 'own').length, rent = o.length - own;
+    return { open, html: `<span class="grp-arrow">${open ? '▾' : '▸'}</span><b>${esc(g.kat || 'Без категория')}</b>
+      <span class="grp-n">${g.items.length}</span>
+      <span class="grp-stats"><span class="gs free">${g.items.length - o.length} свободни</span>${own ? `<span class="gs own">${own} собствено</span>` : ''}${rent ? `<span class="gs rent">${rent} отдадени</span>` : ''}</span>` };
+  };
+  const rowHtml = (m) => {
     const a = OPEN[m.kod];
     return `<tr>
       <td class="kod">${esc(m.kod)}</td>
       <td>${esc(m.ime)}${!m.active ? ' <span class="chip ch-off">извън каталога</span>' : ''}</td>
-      <td class="muted">${esc(m.kat)}</td>
       <td>${statusChip(a)}</td>
       <td>${a ? esc(holderOf(a)) + (a.type === 'rent' && a.rep_name ? `<div class="small muted">${esc(a.rep_name)}</div>` : '') : '<span class="muted">—</span>'}</td>
       <td>${a ? esc(a.location) : '<span class="muted">—</span>'}</td>
       <td class="num">${a ? fmtDate(a.start_date) : ''}</td>
       <td>${a ? confChip(a) : ''}</td>
       <td class="right">${rowActions(m, a)}</td></tr>`;
-  }).join('');
-  $('mcards').innerHTML = rows.map((m) => {
+  };
+  const cardHtml = (m) => {
     const a = OPEN[m.kod];
     return `<div class="mcard"><div class="top"><div><span class="kod" style="font-weight:700;color:var(--primary)">${esc(m.kod)}</span> · <span class="name">${esc(m.ime)}</span></div>${statusChip(a)}</div>
-      <div class="meta">${esc(m.kat)}${a ? ` · ${esc(holderOf(a))} · ${esc(a.location)} · от ${fmtDate(a.start_date)}` : ''}</div>
-      ${a ? `<div>${confChip(a)}</div>` : ''}
+      ${a ? `<div class="meta">${esc(holderOf(a))} · ${esc(a.location)} · от ${fmtDate(a.start_date)}</div><div>${confChip(a)}</div>` : ''}
       <div class="acts">${rowActions(m, a)}</div></div>`;
+  };
+  $('tbody').innerHTML = groups.map((g) => {
+    const h = grpHead(g);
+    return `<tr class="grp" onclick="toggleGrp('${jsq(g.kat)}')"><td colspan="8">${h.html}</td></tr>` + (h.open ? g.items.map(rowHtml).join('') : '');
   }).join('');
+  $('mcards').innerHTML = groups.map((g) => {
+    const h = grpHead(g);
+    return `<div class="mgrp" onclick="toggleGrp('${jsq(g.kat)}')">${h.html}</div>` + (h.open ? g.items.map(cardHtml).join('') : '');
+  }).join('');
+  $('btn-grp').hidden = searching || groups.length < 2;
+  $('btn-grp').textContent = groups.every((g) => COLLAPSED.has(g.kat)) ? 'Разгъни всички' : 'Свий всички';
+}
+
+// Свити групи — пазят се на устройството
+let COLLAPSED = new Set();
+try { COLLAPSED = new Set(JSON.parse(localStorage.getItem('ic_collapsed') || '[]')); } catch { /* */ }
+function saveCollapsed() { try { localStorage.setItem('ic_collapsed', JSON.stringify([...COLLAPSED])); } catch { /* */ } }
+function toggleGrp(kat) { COLLAPSED.has(kat) ? COLLAPSED.delete(kat) : COLLAPSED.add(kat); saveCollapsed(); renderTable(); }
+function toggleAllGroups() {
+  const cats = [...new Set(visibleMachines().map((m) => m.kat))];
+  const allClosed = cats.every((c) => COLLAPSED.has(c));
+  COLLAPSED = allClosed ? new Set() : new Set(cats);
+  saveCollapsed(); renderTable();
 }
 
 function statusChip(a) {
@@ -449,14 +486,14 @@ function confChip(a) {
     : `<span class="chip ch-wait">${ICO.wait}Чака</span>`;
 }
 function rowActions(m, a) {
-  const k = esc(m.kod);
+  const k = jsq(m.kod);
   let h = '';
   if (isOp()) {
     if (!a && m.active) h += `<button class="row-btn go" onclick="openAssign('${k}')">${ICO.plus}Зачисли</button> `;
     if (a) {
-      h += `<button class="row-btn" onclick="openClose('${esc(a.id)}')">${ICO.back}Отчисли</button> `;
-      if (a.type === 'own') h += `<button class="row-btn" onclick="openTransfer('${esc(a.id)}')">${ICO.swap}Прехвърли</button> `;
-      h += `<button class="row-btn" title="QR код" onclick="showQR('${esc(a.id)}')">${ICO.qr}</button> `;
+      h += `<button class="row-btn" onclick="openClose('${jsq(a.id)}')">${ICO.back}Отчисли</button> `;
+      if (a.type === 'own') h += `<button class="row-btn" onclick="openTransfer('${jsq(a.id)}')">${ICO.swap}Прехвърли</button> `;
+      h += `<button class="row-btn" title="QR код" onclick="showQR('${jsq(a.id)}')">${ICO.qr}</button> `;
     }
   }
   h += `<button class="row-btn" title="История" onclick="openHistory('${k}')">${ICO.hist}</button>`;
@@ -493,13 +530,15 @@ function openAssign(kod = '') {
   asgType = 'own'; asgVariant = ''; asgRenter = 'internal';
   const free = D.machines.filter((m) => m.active && !OPEN[m.kod]).sort((a, b) => cmpBg(a.kat, b.kat) || cmpBg(a.kod, b.kod));
   if (!free.length) return toast('Няма свободни машини', 'error');
-  const cats = [...new Set(free.map((m) => m.kat))].sort(cmpBg);
   openModal(`${ICO.plus} Зачисляване на машина`, `
     <div class="sec"><div class="sec-title">Машина</div>
-      <div class="grid2">
-        <div class="fld"><label>Търсене</label><input id="a-q" placeholder="код или наименование" oninput="fillMachineSelect()"></div>
-        <div class="fld"><label>Категория</label><select id="a-cat" onchange="fillMachineSelect()"><option value="">Всички</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
-        <div class="fld full"><label>Машина <span class="req">*</span></label><select id="a-kod" onchange="onAssignMachine()"></select></div>
+      <div class="fld"><label>Машина <span class="req">*</span></label>
+        <input type="hidden" id="a-kod">
+        <div class="pick" id="pick">
+          <input id="a-q" placeholder="Търсете по код, наименование или категория…" autocomplete="off" oninput="fillMachineSelect()" onfocus="fillMachineSelect()">
+          <div class="pick-list" id="pick-list"></div>
+        </div>
+        <div class="pick-sel" id="pick-sel" hidden></div>
       </div></div>
     <div class="sec"><div class="sec-title">Вид</div>
       <div class="opt-cards">
@@ -532,12 +571,27 @@ function openAssign(kod = '') {
   fillMachineSelect(kod);
 }
 function fillMachineSelect(pre) {
-  const q = ($('a-q')?.value || '').trim().toLowerCase(), cat = $('a-cat')?.value || '';
-  const sel = $('a-kod'), cur = pre || sel.value;
-  const list = window._freeMachines.filter((m) => (!cat || m.kat === cat) && (!q || (m.kod + ' ' + m.ime).toLowerCase().includes(q)));
-  sel.innerHTML = '<option value="">— Изберете машина —</option>' + list.map((m) => `<option value="${esc(m.kod)}">${esc(m.kod)} – ${esc(m.ime)}</option>`).join('');
-  if (list.some((m) => m.kod === cur)) sel.value = cur;
-  else if (list.length === 1) sel.value = list[0].kod;
+  if (pre) return pickMachine(pre);
+  const words = ($('a-q').value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const list = window._freeMachines.filter((m) => { const hay = (m.kod + ' ' + m.ime + ' ' + m.kat).toLowerCase(); return words.every((w) => hay.includes(w)); });
+  $('pick-list').innerHTML = list.length
+    ? list.slice(0, 60).map((m) => `<button type="button" onclick="pickMachine('${jsq(m.kod)}')"><b>${esc(m.kod)}</b> – ${esc(m.ime)}<span>${esc(m.kat)}</span></button>`).join('') + (list.length > 60 ? `<div class="pick-more">… още ${list.length - 60}, уточнете търсенето</div>` : '')
+    : '<div class="pick-more">Няма свободна машина по това търсене</div>';
+  $('pick-list').hidden = false;
+}
+function pickMachine(kod) {
+  const m = M[kod];
+  if (!m) return;
+  $('a-kod').value = kod;
+  $('pick').hidden = true;
+  $('pick-sel').hidden = false;
+  $('pick-sel').innerHTML = `<div><b>${esc(m.kod)}</b> – ${esc(m.ime)}<div class="small muted">${esc(m.kat)}</div></div><button type="button" class="row-btn" onclick="unpickMachine()">Смени</button>`;
+  onAssignMachine();
+}
+function unpickMachine() {
+  $('a-kod').value = '';
+  $('pick-sel').hidden = true; $('pick').hidden = false;
+  $('a-q').value = ''; $('a-q').focus(); fillMachineSelect();
   onAssignMachine();
 }
 function onAssignMachine() {
@@ -616,8 +670,8 @@ function showQR(id, fresh = false) {
       <div class="kv"><span>Статус</span><b id="qr-st">${a.confirmed ? 'Потвърдено ' + fmtDT(a.confirmed_at) : 'Чака потвърждение'}</b></div></div>
     <div class="qr-box">${qrSvg(url)}</div>
     <div class="hint" style="text-align:center;margin-bottom:10px">${a.type === 'own' ? 'Страницата остава на телефона на служителя като „Моята машина“ — с нея той може да я прехвърли на колега.' : 'Резервен вариант: изпратете линка по Viber/SMS/имейл.'}</div>
-    <div class="copy-row"><input readonly value="${esc(url)}"><button class="btn" onclick="copyText('${esc(url)}')">${ICO.copy}</button>${navigator.share ? `<button class="btn" onclick="navigator.share({title:'Потвърждение на машина',url:'${esc(url)}'}).catch(()=>{})">${ICO.share}</button>` : ''}</div>`,
-    `<button class="btn" onclick="printProtocol('${esc(a.id)}')">${ICO.print} Протокол</button><button class="btn primary" onclick="closeModal(); loadData()">Готово</button>`);
+    <div class="copy-row"><input readonly value="${esc(url)}"><button class="btn" onclick="copyText('${jsq(url)}')">${ICO.copy}</button>${navigator.share ? `<button class="btn" onclick="navigator.share({title:'Потвърждение на машина',url:'${jsq(url)}'}).catch(()=>{})">${ICO.share}</button>` : ''}</div>`,
+    `<button class="btn" onclick="printProtocol('${jsq(a.id)}')">${ICO.print} Протокол</button><button class="btn primary" onclick="closeModal(); loadData()">Готово</button>`);
   if (!a.confirmed) {
     stopPolling();
     pollTimer = setInterval(async () => {
@@ -647,13 +701,13 @@ function openClose(id) {
       <div class="kv"><span>Зачислена на</span><b>${fmtDate(a.start_date)}</b></div>
       <div class="kv"><span>Местонахождение</span><b>${esc(a.location)}</b></div></div>
     <div class="grid2">
-      <div class="fld"><label>Дата на отчисляване <span class="req">*</span></label><input type="date" id="c-date" value="${todayISO()}" min="${a.start_date}" oninput="calcClose('${esc(id)}')"></div>
+      <div class="fld"><label>Дата на отчисляване <span class="req">*</span></label><input type="date" id="c-date" value="${todayISO()}" min="${a.start_date}" oninput="calcClose('${jsq(id)}')"></div>
       <div class="fld"><label>Състояние при връщане <span class="req">*</span></label>${condSelect('c-cond')}</div>
       <div class="fld full"><label>Предал (върнал) <span class="req">*</span></label><input id="c-by" value="${esc(a.type === 'rent' ? (a.rep_name || '') : holderOf(a))}"></div>
       <div class="fld full"><label>Забележка</label><textarea id="c-note" rows="2"></textarea></div>
       <div class="fld full"><label>Оператор (приел)</label><input readonly value="${esc(ME.name || ME.email)}"></div>
     </div>${rentCalc}`,
-    `<button class="btn" onclick="closeModal()">Отказ</button><button class="btn red" id="c-save" onclick="saveClose('${esc(id)}')">${ICO.back} Отчисли</button>`);
+    `<button class="btn" onclick="closeModal()">Отказ</button><button class="btn red" id="c-save" onclick="saveClose('${jsq(id)}')">${ICO.back} Отчисли</button>`);
   calcClose(id);
 }
 function calcClose(id) {
@@ -676,7 +730,7 @@ async function saveClose(id) {
     await loadData();
     toast('Машината е отчислена', 'success');
     openModal(`${ICO.ok} Отчислена`, '<div class="info-box ok">Машината е отчислена и вече е свободна.</div>',
-      `<button class="btn" onclick="printProtocol('${esc(id)}', true)">${ICO.print} Протокол за връщане</button><button class="btn primary" onclick="closeModal()">Готово</button>`);
+      `<button class="btn" onclick="printProtocol('${jsq(id)}', true)">${ICO.print} Протокол за връщане</button><button class="btn primary" onclick="closeModal()">Готово</button>`);
   } catch (e) { toast(e.message, 'error'); b.disabled = false; }
 }
 
@@ -696,7 +750,7 @@ function openTransfer(id) {
       <div class="fld full"><label>Забележка</label><textarea id="tr-note" rows="2"></textarea></div>
     </div>
     <div class="hint" style="margin-top:8px">Новият служител потвърждава с QR код. Работниците могат да прехвърлят и сами — от своята страница „Моята машина“.</div>`,
-    `<button class="btn" onclick="closeModal()">Отказ</button><button class="btn primary" id="tr-save" onclick="saveTransfer('${esc(id)}')">${ICO.swap} Прехвърли</button>`);
+    `<button class="btn" onclick="closeModal()">Отказ</button><button class="btn primary" id="tr-save" onclick="saveTransfer('${jsq(id)}')">${ICO.swap} Прехвърли</button>`);
 }
 async function saveTransfer(id) {
   const p = { id, date: $('tr-date').value, condition: $('tr-cond').value, location: $('tr-loc').value.trim(), note: $('tr-note').value.trim(), ...employeePayload('tr') };
@@ -725,7 +779,7 @@ function openHistory(kod) {
       <div class="d">${ORIG[a.origin] || ''} · оператор: ${esc(a.operator_name || a.operator_email)} · състояние: ${esc(a.condition_start)}${a.note_start ? ' · ' + esc(a.note_start) : ''}</div>
       ${a.type === 'rent' ? `<div class="d">${d} дни × ${money(a.price)} = <b>${money(d * a.price)}</b>${a.end_date ? '' : ' (до днес)'}</div>` : `<div class="d">${d} дни</div>`}
       ${a.end_date ? `<div class="d">${a.end_reason === 'transfer' ? 'Прехвърлена' : 'Върната'} · предал: ${esc(a.returned_by || '')} · състояние: ${esc(a.condition_end || '')}${a.note_end ? ' · ' + esc(a.note_end) : ''}</div>` : ''}
-      <div style="margin-top:4px"><button class="link-btn small" onclick="printProtocol('${esc(a.id)}')">${ICO.print} Протокол</button>${a.end_date && a.end_reason === 'return' ? ` · <button class="link-btn small" onclick="printProtocol('${esc(a.id)}', true)">Протокол за връщане</button>` : ''}</div>
+      <div style="margin-top:4px"><button class="link-btn small" onclick="printProtocol('${jsq(a.id)}')">${ICO.print} Протокол</button>${a.end_date && a.end_reason === 'return' ? ` · <button class="link-btn small" onclick="printProtocol('${jsq(a.id)}', true)">Протокол за връщане</button>` : ''}</div>
     </div>`;
   }).join('')}</div>` : '<div class="empty">Машината още не е зачислявана.</div>';
   openModal(`${ICO.hist} ${esc(kod)} – ${esc(m.ime || '')}`, `
@@ -984,7 +1038,7 @@ function openEmployees() {
     <table class="mini-tbl"><thead><tr><th>Име</th><th>Телефон</th><th>Машини сега</th><th>Статус</th><th></th></tr></thead><tbody id="e-tb">
     ${list.map((e) => { const n = D.assignments.filter((a) => !a.end_date && a.employee_id === e.id).length;
       return `<tr data-n="${esc(e.name.toLowerCase())}"><td><b>${esc(e.name)}</b></td><td>${esc(e.phone || '')}</td><td class="num">${n || ''}</td><td>${e.active ? '<span class="chip ch-ok">активен</span>' : '<span class="chip ch-off">неактивен</span>'}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="row-btn" onclick="editEmployee('${esc(e.id)}')">${ICO.edit}</button> <button class="row-btn" onclick="toggleEmployee('${esc(e.id)}')">${e.active ? 'Деактивирай' : 'Активирай'}</button></td></tr>`; }).join('') || '<tr><td colspan="5"><div class="empty">Няма служители</div></td></tr>'}
+      <td style="text-align:right;white-space:nowrap"><button class="row-btn" onclick="editEmployee('${jsq(e.id)}')">${ICO.edit}</button> <button class="row-btn" onclick="toggleEmployee('${jsq(e.id)}')">${e.active ? 'Деактивирай' : 'Активирай'}</button></td></tr>`; }).join('') || '<tr><td colspan="5"><div class="empty">Няма служители</div></td></tr>'}
     </tbody></table>`, `<button class="btn primary" onclick="closeModal()">Затвори</button>`, true);
 }
 async function addEmployee() {
@@ -1017,10 +1071,10 @@ function openClients(editId = '') {
       <div class="fld"><label>Лице за контакт</label><input id="cl-contact" value="${esc(c?.contact || '')}"></div>
       <div class="fld"><label>Телефон</label><input id="cl-phone" inputmode="tel" value="${esc(c?.phone || '')}"></div>
     </div><div style="margin-top:10px;display:flex;gap:8px">
-      <button class="btn primary" onclick="saveClient('${esc(editId)}')">${ICO.ok} ${c ? 'Запази' : 'Добави'}</button>${c ? '<button class="btn" onclick="openClients()">Отказ</button>' : ''}</div></div>
+      <button class="btn primary" onclick="saveClient('${jsq(editId)}')">${ICO.ok} ${c ? 'Запази' : 'Добави'}</button>${c ? '<button class="btn" onclick="openClients()">Отказ</button>' : ''}</div></div>
     <table class="mini-tbl"><thead><tr><th>Фирма</th><th>ЕИК</th><th>Контакт</th><th>Телефон</th><th>Статус</th><th></th></tr></thead><tbody>
     ${list.map((x) => `<tr><td><b>${esc(x.firma)}</b></td><td>${esc(x.eik || '')}</td><td>${esc(x.contact || '')}</td><td>${esc(x.phone || '')}</td><td>${x.active ? '<span class="chip ch-ok">активен</span>' : '<span class="chip ch-off">неактивен</span>'}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="row-btn" onclick="openClients('${esc(x.id)}')">${ICO.edit}</button> <button class="row-btn" onclick="toggleClient('${esc(x.id)}')">${x.active ? 'Деактивирай' : 'Активирай'}</button></td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">Няма клиенти</div></td></tr>'}
+      <td style="text-align:right;white-space:nowrap"><button class="row-btn" onclick="openClients('${jsq(x.id)}')">${ICO.edit}</button> <button class="row-btn" onclick="toggleClient('${jsq(x.id)}')">${x.active ? 'Деактивирай' : 'Активирай'}</button></td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">Няма клиенти</div></td></tr>'}
     </tbody></table>`, `<button class="btn primary" onclick="closeModal()">Затвори</button>`, true);
 }
 async function saveClient(id) {
@@ -1054,7 +1108,7 @@ function renderUsers(list) {
       <button class="btn primary" onclick="saveUser()">${ICO.plus} Добави</button></div>
     <table class="mini-tbl"><thead><tr><th>Имейл</th><th>Име</th><th>Роля</th><th></th></tr></thead><tbody>
     ${list.map((u) => `<tr><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td><span class="chip ${u.role === 'admin' ? 'ch-red' : u.role === 'operator' ? 'ch-own' : 'ch-off'}">${ROLE_BG[u.role]}</span></td>
-      <td style="text-align:right">${u.email === ME.email ? '<span class="muted small">вие</span>' : `<button class="row-btn" onclick="fillUser('${esc(u.email)}','${esc(u.name)}','${u.role}')">${ICO.edit}</button> <button class="row-btn" onclick="deleteUser('${esc(u.email)}')">${ICO.trash}</button>`}</td></tr>`).join('')}
+      <td style="text-align:right">${u.email === ME.email ? '<span class="muted small">вие</span>' : `<button class="row-btn" onclick="fillUser('${jsq(u.email)}','${jsq(u.name)}','${u.role}')">${ICO.edit}</button> <button class="row-btn" onclick="deleteUser('${jsq(u.email)}')">${ICO.trash}</button>`}</td></tr>`).join('')}
     </tbody></table>`;
   $('mdl-foot').hidden = false;
   $('mdl-foot').innerHTML = '<button class="btn primary" onclick="closeModal()">Затвори</button>';
