@@ -325,9 +325,11 @@ let ME = null;
 let D = { machines: [], assignments: [], employees: [], clients: [], prices: [], internalRenters: [], conditions: [] };
 let M = {}, EMP = {}, CLI = {}, OPEN = {};
 let statusFilter = '';
-const isOp = () => ME && (ME.role === 'admin' || ME.role === 'operator');
+const isOp = () => ME && ['admin', 'manager', 'operator'].includes(ME.role);
+const isManager = () => ME && ['admin', 'manager'].includes(ME.role);   // Отговорник механизация
 const isAdmin = () => ME && ME.role === 'admin';
-const ROLE_BG = { admin: 'Админ', operator: 'Оператор', viewer: 'Преглед' };
+const ROLE_BG = { admin: 'Админ', manager: 'Отговорник механизация', operator: 'Оператор', viewer: 'Преглед' };
+const live = (a) => !a.annulled;   // анулираните не участват в нищо
 
 async function startApp() {
   try { ME = await api('whoami'); }
@@ -345,6 +347,7 @@ async function startApp() {
   $('who-role').textContent = ROLE_BG[ME.role];
   document.querySelectorAll('.op-only').forEach((el) => { el.hidden = !isOp(); });
   document.querySelectorAll('.admin-only').forEach((el) => { el.hidden = !isAdmin(); });
+  document.querySelectorAll('.manager-only').forEach((el) => { el.hidden = !isManager(); });
   $('fab').classList.toggle('can', isOp());
   await loadData();
 }
@@ -357,7 +360,7 @@ async function loadData() {
   EMP = Object.fromEntries(D.employees.map((e) => [e.id, e]));
   CLI = Object.fromEntries(D.clients.map((c) => [c.id, c]));
   OPEN = {};
-  for (const a of D.assignments) if (!a.end_date) OPEN[a.machine_kod] = a;
+  for (const a of D.assignments) if (!a.end_date && live(a)) OPEN[a.machine_kod] = a;
   const cats = [...new Set(D.machines.filter((m) => m.active).map((m) => m.kat).filter(Boolean))].sort(cmpBg);
   const sel = $('f-cat'), cur = sel.value;
   sel.innerHTML = '<option value="">Всички категории</option>' + cats.map((c) => `<option>${esc(c)}</option>`).join('');
@@ -520,7 +523,7 @@ function employeePayload(prefix) {
   if (v === '__new') return { new_employee_name: $(prefix + '-new-name').value.trim(), new_employee_phone: $(prefix + '-new-phone').value.trim() };
   return { employee_id: v };
 }
-const locationsList = () => [...new Set(D.assignments.map((a) => a.location).filter(Boolean))].sort(cmpBg);
+const locationsList = () => [...new Set(D.assignments.filter(live).map((a) => a.location).filter(Boolean))].sort(cmpBg);
 const condSelect = (id) => `<select id="${id}"><option value="">— Изберете —</option>${D.conditions.map((c) => `<option>${esc(c)}</option>`).join('')}</select>`;
 
 /* ═══════════ ЗАЧИСЛЯВАНЕ ═══════════ */
@@ -766,25 +769,96 @@ async function saveTransfer(id) {
 }
 
 /* ═══════════ ИСТОРИЯ ═══════════ */
+let SHOW_ANNULLED = false;
 function openHistory(kod) {
   const m = M[kod] || {};
-  const list = D.assignments.filter((a) => a.machine_kod === kod).sort((a, b) => cmpBg(b.start_date, a.start_date) || cmpBg(b.created_at, a.created_at));
+  const all = D.assignments.filter((a) => a.machine_kod === kod).sort((a, b) => cmpBg(b.start_date, a.start_date) || cmpBg(b.created_at, a.created_at));
+  const lastLive = all.find(live);
+  const list = all.filter((a) => live(a) || (SHOW_ANNULLED && isManager()));
+  const nAnn = all.length - all.filter(live).length;
   const ORIG = { assign: 'Зачисляване', transfer_worker: 'Прехвърляне между работници (QR)', transfer_operator: 'Прехвърляне от оператор' };
   const body = list.length ? `<div class="tl">${list.map((a) => {
+    if (!live(a)) {
+      return `<div class="tl-item annulled"><div class="h"><s>${fmtDate(a.start_date)} – ${a.end_date ? fmtDate(a.end_date) : '…'} · ${esc(holderOf(a))}</s> <span class="chip ch-red">Анулиран</span></div>
+        <div class="d">${esc(fmtDT(a.annulled_at))} · ${esc(a.annulled_by || '')} · причина: <b>${esc(a.annul_reason || '')}</b></div></div>`;
+    }
     const end = a.end_date || todayISO();
     const d = daysIncl(a.start_date, end);
+    const acts = isManager() ? ` · <button class="link-btn small" onclick="openEdit('${jsq(a.id)}')">${ICO.edit} Коригирай</button>${a === lastLive ? ` · <button class="link-btn small" style="color:var(--red)" onclick="openAnnul('${jsq(a.id)}')">${ICO.trash} Анулирай</button>` : ''}` : '';
     return `<div class="tl-item ${a.type}">
       <div class="h">${fmtDate(a.start_date)} – ${a.end_date ? fmtDate(a.end_date) : '<span class="chip ch-own">в момента</span>'} ${statusChip(a)} ${confChip(a)}</div>
       <div><b>${esc(holderOf(a))}</b>${a.type === 'rent' && a.rep_name ? ' · ' + esc(a.rep_name) : ''} · ${esc(a.location)}</div>
       <div class="d">${ORIG[a.origin] || ''} · оператор: ${esc(a.operator_name || a.operator_email)} · състояние: ${esc(a.condition_start)}${a.note_start ? ' · ' + esc(a.note_start) : ''}</div>
       ${a.type === 'rent' ? `<div class="d">${d} дни × ${money(a.price)} = <b>${money(d * a.price)}</b>${a.end_date ? '' : ' (до днес)'}</div>` : `<div class="d">${d} дни</div>`}
       ${a.end_date ? `<div class="d">${a.end_reason === 'transfer' ? 'Прехвърлена' : 'Върната'} · предал: ${esc(a.returned_by || '')} · състояние: ${esc(a.condition_end || '')}${a.note_end ? ' · ' + esc(a.note_end) : ''}</div>` : ''}
-      <div style="margin-top:4px"><button class="link-btn small" onclick="printProtocol('${jsq(a.id)}')">${ICO.print} Протокол</button>${a.end_date && a.end_reason === 'return' ? ` · <button class="link-btn small" onclick="printProtocol('${jsq(a.id)}', true)">Протокол за връщане</button>` : ''}</div>
+      ${a.updated_at && isManager() ? `<div class="d" style="color:#8a5a00">Коригирано ${esc(fmtDT(a.updated_at))} · ${esc(a.updated_by || '')} · ${esc(a.update_reason || '')}</div>` : ''}
+      <div style="margin-top:4px"><button class="link-btn small" onclick="printProtocol('${jsq(a.id)}')">${ICO.print} Протокол</button>${a.end_date && a.end_reason === 'return' ? ` · <button class="link-btn small" onclick="printProtocol('${jsq(a.id)}', true)">Протокол за връщане</button>` : ''}${acts}</div>
     </div>`;
   }).join('')}</div>` : '<div class="empty">Машината още не е зачислявана.</div>';
+  const toggle = isManager() && nAnn ? `<label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px;cursor:pointer"><input type="checkbox" ${SHOW_ANNULLED ? 'checked' : ''} onchange="SHOW_ANNULLED=this.checked;openHistory('${jsq(kod)}')"> Покажи анулирани (${nAnn})</label>` : '';
   openModal(`${ICO.hist} ${esc(kod)} – ${esc(m.ime || '')}`, `
-    <div class="info-box" style="margin-bottom:14px">${esc(m.kat || '')} · с оператор: <b>${money(m.cena_op)}</b> · без оператор: <b>${money(m.cena_bez)}</b> / мсм</div>${body}`,
+    <div class="info-box" style="margin-bottom:14px">${esc(m.kat || '')} · с оператор: <b>${money(m.cena_op)}</b> · без оператор: <b>${money(m.cena_bez)}</b> / мсм</div>${toggle}${body}`,
     `<button class="btn primary" onclick="closeModal()">Затвори</button>`, true);
+}
+
+/* ═══════════ КОРЕКЦИЯ И АНУЛИРАНЕ (Отговорник механизация, Админ) ═══════════ */
+function openEdit(id) {
+  const a = D.assignments.find((x) => x.id === id);
+  if (!a || !live(a)) return;
+  const m = M[a.machine_kod] || {};
+  const cond = (sid, val) => `<select id="${sid}">${D.conditions.map((c) => `<option ${c === val ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
+  openModal(`${ICO.edit} Корекция на запис`, `
+    <div class="mach" style="margin-bottom:14px"><h3>${esc(a.machine_kod)} – ${esc(m.ime || '')}</h3>
+      <div class="kv"><span>${a.type === 'rent' ? 'Наемател' : 'При'}</span><b>${esc(holderOf(a))}</b></div></div>
+    <div class="hint" style="margin-bottom:10px">Машина, вид, служител и наемател не се коригират — за тях анулирайте записа и направете ново зачисляване.</div>
+    <div class="grid2">
+      <div class="fld"><label>Дата на зачисляване</label><input type="date" id="e-start" value="${a.start_date}"></div>
+      ${a.end_date ? `<div class="fld"><label>Дата на отчисляване</label><input type="date" id="e-end" value="${a.end_date}"></div>` : '<div></div>'}
+      <div class="fld full"><label>Местонахождение</label><input id="e-loc" value="${esc(a.location)}"></div>
+      <div class="fld"><label>Състояние при предаване</label>${cond('e-cs', a.condition_start)}</div>
+      ${a.end_date ? `<div class="fld"><label>Състояние при връщане</label>${cond('e-ce', a.condition_end)}</div>` : '<div></div>'}
+      <div class="fld full"><label>Забележка при предаване</label><textarea id="e-ns" rows="2">${esc(a.note_start || '')}</textarea></div>
+      ${a.end_date ? `<div class="fld"><label>Върнал</label><input id="e-rb" value="${esc(a.returned_by || '')}"></div><div class="fld"><label>Забележка при връщане</label><input id="e-ne" value="${esc(a.note_end || '')}"></div>` : ''}
+      ${a.type === 'rent' ? `<div class="fld"><label>Представител</label><input id="e-rep" value="${esc(a.rep_name || '')}"></div>
+        <div class="fld"><label>Телефон</label><input id="e-repph" value="${esc(a.rep_phone || '')}"></div>
+        <div class="fld"><label>Цена мсм (€) — ${a.price_variant === 'op' ? 'с оператор' : 'без оператор'}</label><input id="e-price" type="number" step="0.01" min="0" value="${a.price}"></div><div></div>` : ''}
+      <div class="fld full"><label>Причина за корекцията <span class="req">*</span></label><input id="e-reason" placeholder="напр. грешна дата при въвеждане"></div>
+    </div>`,
+    `<button class="btn" onclick="openHistory('${jsq(a.machine_kod)}')">Отказ</button><button class="btn primary" id="e-save" onclick="saveEdit('${jsq(id)}')">${ICO.ok} Запази</button>`);
+}
+async function saveEdit(id) {
+  const a = D.assignments.find((x) => x.id === id);
+  const v = (i) => $(i) ? $(i).value.trim() : undefined;
+  const p = { id, reason: v('e-reason'), start_date: v('e-start'), end_date: v('e-end'), location: v('e-loc'), condition_start: v('e-cs'),
+    condition_end: v('e-ce'), note_start: v('e-ns'), note_end: v('e-ne'), returned_by: v('e-rb'), rep_name: v('e-rep'), rep_phone: v('e-repph'), price: v('e-price') };
+  Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
+  if (!p.reason) return toast('Въведете причина за корекцията', 'error');
+  const b = $('e-save'); b.disabled = true;
+  try { await api('asg-edit', p); await loadData(); toast('Корекцията е записана', 'success'); openHistory(a.machine_kod); }
+  catch (e) { toast(e.message, 'error'); b.disabled = false; }
+}
+function openAnnul(id) {
+  const a = D.assignments.find((x) => x.id === id);
+  if (!a) return;
+  const m = M[a.machine_kod] || {};
+  const back = !a.end_date && a.prev_id ? '<div class="info-box" style="margin-top:10px">Записът е получен с прехвърляне — машината ще се върне при предишния служител.</div>'
+    : !a.end_date ? '<div class="info-box" style="margin-top:10px">Машината ще стане свободна.</div>' : '';
+  openModal(`${ICO.trash} Анулиране на запис`, `
+    <div class="mach"><h3>${esc(a.machine_kod)} – ${esc(m.ime || '')}</h3>
+      <div class="kv"><span>${a.type === 'rent' ? 'Наемател' : 'При'}</span><b>${esc(holderOf(a))}</b></div>
+      <div class="kv"><span>Период</span><b>${fmtDate(a.start_date)} – ${a.end_date ? fmtDate(a.end_date) : 'сега'}</b></div></div>
+    ${back}
+    <div class="fld" style="margin-top:12px"><label>Причина за анулирането <span class="req">*</span></label><input id="an-reason" placeholder="напр. грешно избрана машина"></div>
+    <div class="hint">Записът ще изчезне от историята и справките. Вижда се само при „Покажи анулирани“.</div>`,
+    `<button class="btn" onclick="openHistory('${jsq(a.machine_kod)}')">Отказ</button><button class="btn red" id="an-go" onclick="doAnnul('${jsq(id)}')">${ICO.trash} Анулирай</button>`);
+}
+async function doAnnul(id) {
+  const a = D.assignments.find((x) => x.id === id);
+  const reason = $('an-reason').value.trim();
+  if (!reason) return toast('Въведете причина за анулирането', 'error');
+  const b = $('an-go'); b.disabled = true;
+  try { await api('asg-annul', { id, reason }); await loadData(); toast('Записът е анулиран', 'success'); openHistory(a.machine_kod); }
+  catch (e) { toast(e.message, 'error'); b.disabled = false; }
 }
 
 /* ═══════════ ПРОТОКОЛ (печат) ═══════════ */
@@ -867,6 +941,7 @@ function runReport() {
   const today = todayISO();
   const rows = [];
   for (const a of D.assignments) {
+    if (!live(a)) continue;
     if (type && a.type !== type) continue;
     const end = a.end_date || (to < today ? to : today);
     const s = a.start_date > from ? a.start_date : from;
@@ -1036,7 +1111,7 @@ function openEmployees() {
       <button class="btn primary" onclick="addEmployee()">${ICO.plus} Добави</button></div>
     <div class="fld" style="margin-bottom:8px"><input id="e-q" placeholder="Търсене…" oninput="document.querySelectorAll('#e-tb tr').forEach(r=>r.hidden=!r.dataset.n.includes(this.value.toLowerCase()))"></div>
     <table class="mini-tbl"><thead><tr><th>Име</th><th>Телефон</th><th>Машини сега</th><th>Статус</th><th></th></tr></thead><tbody id="e-tb">
-    ${list.map((e) => { const n = D.assignments.filter((a) => !a.end_date && a.employee_id === e.id).length;
+    ${list.map((e) => { const n = D.assignments.filter((a) => !a.end_date && live(a) && a.employee_id === e.id).length;
       return `<tr data-n="${esc(e.name.toLowerCase())}"><td><b>${esc(e.name)}</b></td><td>${esc(e.phone || '')}</td><td class="num">${n || ''}</td><td>${e.active ? '<span class="chip ch-ok">активен</span>' : '<span class="chip ch-off">неактивен</span>'}</td>
       <td style="text-align:right;white-space:nowrap"><button class="row-btn" onclick="editEmployee('${jsq(e.id)}')">${ICO.edit}</button> <button class="row-btn" onclick="toggleEmployee('${jsq(e.id)}')">${e.active ? 'Деактивирай' : 'Активирай'}</button></td></tr>`; }).join('') || '<tr><td colspan="5"><div class="empty">Няма служители</div></td></tr>'}
     </tbody></table>`, `<button class="btn primary" onclick="closeModal()">Затвори</button>`, true);
@@ -1099,15 +1174,16 @@ async function openUsers() {
 function renderUsers(list) {
   $('mdl-body').innerHTML = `
     <div class="info-box" style="margin-bottom:12px"><b>Админ</b> — всичко, вкл. каталог, цени, клиенти и права ·
+      <b>Отговорник механизация</b> — като оператор + корекция и анулиране на записи, служители и клиенти ·
       <b>Оператор</b> — складов/отговорен служител: зачисляване, отчисляване, наем, прехвърляне ·
       <b>Преглед</b> — само четене. Работниците не се добавят тук — те ползват личния линк (QR).</div>
-    <div class="grid2" style="grid-template-columns:2fr 2fr 1fr auto;align-items:end;margin-bottom:14px">
+    <div class="grid2" style="grid-template-columns:2fr 2fr 1.4fr auto;align-items:end;margin-bottom:14px">
       <div class="fld"><label>Имейл (Microsoft)</label><input id="u-email" type="email" placeholder="ime.familia@raicommerce.bg" autocomplete="off"></div>
       <div class="fld"><label>Име</label><input id="u-name" autocomplete="off"></div>
-      <div class="fld"><label>Роля</label><select id="u-role"><option value="operator">Оператор</option><option value="viewer">Преглед</option><option value="admin">Админ</option></select></div>
+      <div class="fld"><label>Роля</label><select id="u-role"><option value="operator">Оператор</option><option value="manager">Отговорник механизация</option><option value="viewer">Преглед</option><option value="admin">Админ</option></select></div>
       <button class="btn primary" onclick="saveUser()">${ICO.plus} Добави</button></div>
     <table class="mini-tbl"><thead><tr><th>Имейл</th><th>Име</th><th>Роля</th><th></th></tr></thead><tbody>
-    ${list.map((u) => `<tr><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td><span class="chip ${u.role === 'admin' ? 'ch-red' : u.role === 'operator' ? 'ch-own' : 'ch-off'}">${ROLE_BG[u.role]}</span></td>
+    ${list.map((u) => `<tr><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td><span class="chip ${u.role === 'admin' ? 'ch-red' : u.role === 'manager' ? 'ch-rent' : u.role === 'operator' ? 'ch-own' : 'ch-off'}">${ROLE_BG[u.role]}</span></td>
       <td style="text-align:right">${u.email === ME.email ? '<span class="muted small">вие</span>' : `<button class="row-btn" onclick="fillUser('${jsq(u.email)}','${jsq(u.name)}','${u.role}')">${ICO.edit}</button> <button class="row-btn" onclick="deleteUser('${jsq(u.email)}')">${ICO.trash}</button>`}</td></tr>`).join('')}
     </tbody></table>`;
   $('mdl-foot').hidden = false;

@@ -11,13 +11,14 @@
 //   IC_ALLOWED_ORIGIN  — по желание (по подразбиране https://kirilvassev-jpg.github.io)
 // ═══════════════════════════════════════════════════════════════════
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { DEFAULT_TENANT_ID } from "./tenant.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const ORIGIN       = Deno.env.get("IC_ALLOWED_ORIGIN") ?? "https://kirilvassev-jpg.github.io";
 const EMAIL_DOMAINS = (Deno.env.get("ALLOWED_EMAIL_DOMAINS") ?? "raicommerce.bg")
   .split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
-const ALLOWED_TENANTS = (Deno.env.get("ALLOWED_TENANT_IDS") ?? "0b822811-c53c-4f5e-9444-350c2fb3f935")
+const ALLOWED_TENANTS = (Deno.env.get("ALLOWED_TENANT_IDS") ?? DEFAULT_TENANT_ID)
   .split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
 
 // Вътрешни наематели (по азбучен ред)
@@ -94,7 +95,7 @@ async function verifyMicrosoftUser(h: string | null): Promise<string | null> {
 async function assignmentByToken(token: string) {
   if (!UUID_RE.test(token)) return null;
   const { data } = await db.from("ic_assignments")
-    .select("id, machine_kod, type, start_date, location, condition_start, confirmed, confirmed_at, end_date, end_reason, employee_id, renter_type, renter_internal, client_id, rep_name, operator_name, operator_email, origin, ic_machines(ime, kat), ic_employees(name), ic_clients(firma)")
+    .select("id, machine_kod, type, start_date, location, condition_start, confirmed, confirmed_at, end_date, end_reason, annulled, employee_id, renter_type, renter_internal, client_id, rep_name, operator_name, operator_email, origin, ic_machines(ime, kat), ic_employees(name), ic_clients(firma)")
     .eq("token", token).maybeSingle();
   return data as any;
 }
@@ -105,8 +106,8 @@ function publicView(a: any) {
     holder: a.type === "own" ? (a.ic_employees?.name ?? "") : (a.rep_name || ""),
     renter: a.type === "rent" ? (a.renter_type === "internal" ? a.renter_internal : a.ic_clients?.firma) : null,
     operator_name: a.operator_name || "", confirmed: a.confirmed, confirmed_at: a.confirmed_at,
-    open: !a.end_date, end_date: a.end_date, end_reason: a.end_reason,
-    can_transfer: !a.end_date && a.type === "own" && a.confirmed,
+    open: !a.end_date && !a.annulled, end_date: a.end_date, end_reason: a.annulled ? "annulled" : a.end_reason,
+    can_transfer: !a.end_date && !a.annulled && a.type === "own" && a.confirmed,
   };
 }
 
@@ -156,7 +157,7 @@ Deno.serve(async (req: Request) => {
       const a = await assignmentByToken(str(b.token, 40));
       if (!a) return fail("Невалиден линк", 404);
       if (action === "me-confirm") {
-        if (a.end_date) return fail("Това зачисляване вече е приключено");
+        if (a.end_date || a.annulled) return fail("Това зачисляване вече е приключено");
         if (!a.confirmed) {
           await db.from("ic_assignments").update({ confirmed: true, confirmed_at: new Date().toISOString() })
             .eq("id", a.id).eq("confirmed", false);
@@ -167,7 +168,7 @@ Deno.serve(async (req: Request) => {
       }
       // активно чакащо прехвърляне (ако има) — за да се покаже QR кодът отново
       let pending = null;
-      if (!a.end_date) {
+      if (!a.end_date && !a.annulled) {
         const { data: p } = await db.from("ic_transfers")
           .select("id, expires_at, ic_employees(name)").eq("assignment_id", a.id).eq("status", "pending")
           .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -178,14 +179,14 @@ Deno.serve(async (req: Request) => {
 
     if (action === "me-employees") {
       const a = await assignmentByToken(str(b.token, 40));
-      if (!a || a.end_date || a.type !== "own" || !a.confirmed) return fail("Нямате право за прехвърляне", 403);
+      if (!a || a.end_date || a.annulled || a.type !== "own" || !a.confirmed) return fail("Нямате право за прехвърляне", 403);
       const { data } = await db.from("ic_employees").select("id, name").eq("active", true).order("name");
       return json({ data: (data ?? []).filter((e: any) => e.id !== a.employee_id) });
     }
 
     if (action === "me-transfer-create") {
       const a = await assignmentByToken(str(b.token, 40));
-      if (!a || a.end_date || a.type !== "own") return fail("Машината не е зачислена на вас", 403);
+      if (!a || a.end_date || a.annulled || a.type !== "own") return fail("Машината не е зачислена на вас", 403);
       if (!a.confirmed) return fail("Първо потвърдете получаването на машината");
       const to = str(b.employee_id, 40);
       if (!UUID_RE.test(to) || to === a.employee_id) return fail("Изберете на кого предавате машината");
@@ -249,10 +250,11 @@ Deno.serve(async (req: Request) => {
       console.warn(`[ic] без достъп: ${email} → ${action}`);
       return json({ error: "Нямате достъп до приложението", email }, 403);
     }
-    const role = (me as any).role as "admin" | "operator" | "viewer";
+    const role = (me as any).role as "admin" | "manager" | "operator" | "viewer";
     const myName = (me as any).name || email;
     const isAdmin = role === "admin";
-    const canOperate = role === "admin" || role === "operator";
+    const canManage = role === "admin" || role === "manager";   // Отговорник механизация: корекции, анулиране, регистри
+    const canOperate = canManage || role === "operator";
     console.log(`[ic] ${email} (${role}) → ${action}`);
 
     if (action === "whoami") return json({ email, name: myName, role });
@@ -266,7 +268,9 @@ Deno.serve(async (req: Request) => {
         fetchAll("ic_price_history", "kod, cena_op, cena_bez, valid_from", "valid_from"),
       ]);
       // Личните линкове (token) са само за операторите — с тях се показва QR кодът отново
-      const asg = canOperate ? assignments : assignments.map(({ token: _t, ...r }: any) => r);
+      // Анулираните — само за админ и отговорник; личните линкове (token) — само за операторите
+      let asg = canManage ? assignments : assignments.filter((r: any) => !r.annulled);
+      if (!canOperate) asg = asg.map(({ token: _t, ...r }: any) => r);
       return json({ machines, assignments: asg, employees, clients, prices, internalRenters: INTERNAL_RENTERS, conditions: CONDITIONS });
     }
 
@@ -326,14 +330,14 @@ Deno.serve(async (req: Request) => {
       if (!CONDITIONS.includes(condition)) return fail("Изберете състояние");
       const returned = str(b.returned_by, 120);
       if (!returned) return fail("Въведете кой връща машината");
-      const { data: a } = await db.from("ic_assignments").select("start_date, end_date").eq("id", id).maybeSingle();
-      if (!a) return fail("Зачисляването не е намерено", 404);
+      const { data: a } = await db.from("ic_assignments").select("start_date, end_date, annulled").eq("id", id).maybeSingle();
+      if (!a || (a as any).annulled) return fail("Зачисляването не е намерено", 404);
       if ((a as any).end_date) return fail("Машината вече е отчислена");
       if (end < (a as any).start_date) return fail("Датата на отчисляване е преди датата на зачисляване");
       const { data, error } = await db.from("ic_assignments").update({
         end_date: end, end_reason: "return", returned_by: returned, condition_end: condition,
         note_end: str(b.note, 500) || null, closed_by: email, closed_at: new Date().toISOString(),
-      }).eq("id", id).is("end_date", null).select("id");
+      }).eq("id", id).is("end_date", null).eq("annulled", false).select("id");
       if (error) return fail(dbMsg(error, "Грешка при запис"));
       if (!data?.length) return fail("Машината вече е отчислена");
       await db.from("ic_transfers").update({ status: "cancelled" }).eq("assignment_id", id).eq("status", "pending");
@@ -367,7 +371,56 @@ Deno.serve(async (req: Request) => {
     }
 
     // ═══ Всичко по-долу — само администратор ═══
-    if (!isAdmin) return fail("Изисква се администраторска роля", 403);
+    if (!canManage) return fail("Изисква се роля „Отговорник механизация“", 403);
+
+    // ─── Корекция на запис (без смяна на машина, тип, служител или наемател) ───
+    if (action === "asg-edit") {
+      const id = str(b.id, 40);
+      const reason = str(b.reason, 300);
+      if (!UUID_RE.test(id)) return fail("Невалидни данни");
+      if (!reason) return fail("Въведете причина за корекцията");
+      const { data: a } = await db.from("ic_assignments").select("*").eq("id", id).maybeSingle();
+      if (!a || (a as any).annulled) return fail("Записът не е намерен", 404);
+      const cur = a as any;
+      const upd: Record<string, unknown> = {};
+      const start = b.start_date !== undefined ? str(b.start_date, 10) : cur.start_date;
+      const end = cur.end_date ? (b.end_date !== undefined ? str(b.end_date, 10) : cur.end_date) : null;
+      if (!DATE_RE.test(start) || (end && !DATE_RE.test(end))) return fail("Невалидна дата");
+      if (end && end < start) return fail("Датата на отчисляване е преди датата на зачисляване");
+      // да не се застъпва с други записи на същата машина (общ ден при прехвърляне е допустим)
+      const { data: others } = await db.from("ic_assignments").select("id, start_date, end_date")
+        .eq("machine_kod", cur.machine_kod).eq("annulled", false).neq("id", id);
+      const clash = (others ?? []).find((o: any) => o.start_date < (end ?? "9999-12-31") && (o.end_date ?? "9999-12-31") > start);
+      if (clash) return fail(`Периодът се застъпва с друг запис на машината (${(clash as any).start_date} – ${(clash as any).end_date ?? "сега"})`);
+      upd.start_date = start;
+      if (cur.end_date) upd.end_date = end;
+      if (b.location !== undefined) { const l = str(b.location, 200); if (!l) return fail("Въведете местонахождение"); upd.location = l; }
+      if (b.condition_start !== undefined) { const c = str(b.condition_start, 60); if (!CONDITIONS.includes(c)) return fail("Изберете състояние"); upd.condition_start = c; }
+      if (cur.end_date && b.condition_end !== undefined) { const c = str(b.condition_end, 60); if (!CONDITIONS.includes(c)) return fail("Изберете състояние при връщане"); upd.condition_end = c; }
+      if (b.note_start !== undefined) upd.note_start = str(b.note_start, 500) || null;
+      if (cur.end_date && b.note_end !== undefined) upd.note_end = str(b.note_end, 500) || null;
+      if (cur.end_date && b.returned_by !== undefined) { const r = str(b.returned_by, 120); if (!r) return fail("Въведете кой е върнал машината"); upd.returned_by = r; }
+      if (cur.type === "rent") {
+        if (b.rep_name !== undefined) { const r = str(b.rep_name, 120); if (!r) return fail("Въведете представител"); upd.rep_name = r; }
+        if (b.rep_phone !== undefined) upd.rep_phone = str(b.rep_phone, 40) || null;
+        if (b.price !== undefined) { const pr = Number(b.price); if (!(pr >= 0) || pr > 1e6) return fail("Невалидна цена"); upd.price = Math.round(pr * 100) / 100; }
+      }
+      Object.assign(upd, { updated_at: new Date().toISOString(), updated_by: email, update_reason: reason });
+      const { error } = await db.from("ic_assignments").update(upd).eq("id", id).eq("annulled", false);
+      if (error) return fail(dbMsg(error, "Грешка при запис"));
+      console.log(`[ic] корекция ${cur.machine_kod} от ${email}: ${reason}`);
+      return json({ ok: true });
+    }
+
+    // ─── Анулиране (само последният запис на машината) ───
+    if (action === "asg-annul") {
+      const id = str(b.id, 40);
+      if (!UUID_RE.test(id)) return fail("Невалидни данни");
+      const { data, error } = await db.rpc("ic_annul", { p_id: id, p_by: email, p_reason: str(b.reason, 300) });
+      if (error) return fail(dbMsg(error, "Грешка при анулиране"));
+      console.log(`[ic] анулиране ${id} от ${email}`);
+      return json(data);
+    }
 
     if (action === "employee-save") {
       const id = str(b.id, 40);
@@ -394,6 +447,9 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, id: (data as any).id });
     }
 
+    // ═══ Само администратор ═══
+    if (!isAdmin && ["users-list", "users-save", "users-delete", "catalog-import"].includes(action)) return fail("Изисква се администраторска роля", 403);
+
     if (action === "users-list" || action === "users-save" || action === "users-delete") {
       if (action !== "users-list") {
         const target = str(b.email, 200).toLowerCase();
@@ -402,7 +458,7 @@ Deno.serve(async (req: Request) => {
         if (action === "users-save") {
           if (!EMAIL_DOMAINS.includes(target.split("@")[1] ?? "")) return fail("Имейлът трябва да е от домейн " + EMAIL_DOMAINS.join(", "));
           const r = str(b.role, 20);
-          if (!["admin", "operator", "viewer"].includes(r)) return fail("Изберете роля");
+          if (!["admin", "manager", "operator", "viewer"].includes(r)) return fail("Изберете роля");
           const { error } = await db.from("ic_users").upsert({ email: target, name: str(b.name, 120), role: r, created_by: email }, { onConflict: "email" });
           if (error) return fail(dbMsg(error, "Грешка при запис"));
         } else {
